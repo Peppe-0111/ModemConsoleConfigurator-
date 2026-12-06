@@ -14,6 +14,7 @@ from typing import Any
 from app.auto_updater import (
     ReleaseInfo,
     UpdateError,
+    build_clean_relaunch_env,
     build_windows_updater_script,
     check_for_update,
     consume_update_notice,
@@ -346,20 +347,43 @@ class TestAutoUpdater(unittest.TestCase):
             api_thread.join(timeout=2)
             storage_thread.join(timeout=2)
 
+    def test_build_clean_relaunch_env_strips_pyinstaller_vars_and_path(self) -> None:
+        raw_env = {
+            "PATH": r"C:\Temp\_MEI12345;C:\Temp\_MEI12345\PySide6;C:\Windows\System32",
+            "_MEIPASS2": r"C:\Temp\_MEI12345",
+            "_PYI_ARCHIVE_FILE": r"C:\Tools\ModemConsoleConfigurator.exe",
+            "_PYI_APPLICATION_HOME_DIR": r"C:\Temp\_MEI12345",
+            "_PYI_PARENT_PROCESS_LEVEL": "1",
+            "QT_PLUGIN_PATH": r"C:\Temp\_MEI12345\PySide6\plugins",
+            "SYSTEMROOT": r"C:\Windows",
+        }
+        cleaned = build_clean_relaunch_env(base_env=raw_env, meipass=r"C:\Temp\_MEI12345")
+        self.assertNotIn("_MEIPASS2", cleaned)
+        self.assertNotIn("_PYI_ARCHIVE_FILE", cleaned)
+        self.assertNotIn("_PYI_APPLICATION_HOME_DIR", cleaned)
+        self.assertNotIn("_PYI_PARENT_PROCESS_LEVEL", cleaned)
+        self.assertNotIn("QT_PLUGIN_PATH", cleaned)
+        self.assertEqual(cleaned["SYSTEMROOT"], r"C:\Windows")
+        self.assertNotIn("_MEI12345", cleaned["PATH"])
+        self.assertIn(r"C:\Windows\System32", cleaned["PATH"])
+
     def test_build_windows_updater_script_contents(self) -> None:
         target = Path("C:/Tools/ModemConsoleConfigurator.exe")
         staged = Path("C:/Users/Peppe/AppData/Roaming/ModemConsoleConfigurator/updates/new.exe")
+        log_path = Path("C:/Users/Peppe/AppData/Roaming/ModemConsoleConfigurator/updates/updater.log")
         script = build_windows_updater_script(
             pid=4321,
             target_exe=target,
             staged_exe=staged,
+            log_file=log_path,
         )
-        self.assertIn("chcp 65001 >NUL", script)
+        self.assertIn("chcp 65001 >NUL 2>&1", script)
         self.assertIn("set PID=4321", script)
+        self.assertNotIn("findstr", script)
+        self.assertIn(f'set "TARGET={target}"', script)
         self.assertIn('copy /Y /B "%STAGED%" "%TARGET%"', script)
-        self.assertIn('set "_MEIPASS2="', script)
-        self.assertIn('set "_PYI_ARCHIVE_FILE="', script)
-        self.assertIn(f'start "" "{target}"', script)
+        self.assertIn('start "" /D "%TARGET_DIR%" "%TARGET%"', script)
+        self.assertIn(f'set "LOG={log_path}"', script)
 
 
 if __name__ == "__main__":

@@ -455,69 +455,146 @@ def download_release_exe(
     return final_path
 
 
+def build_clean_relaunch_env(
+    base_env: dict[str, str] | None = None,
+    meipass: str | None = None,
+) -> dict[str, str]:
+    """Costruisce un ambiente Windows pulito privo delle variabili temporanee di PyInstaller.
+
+    Senza questa pulizia, PyInstaller 6 (--onefile) eredita `_PYI_PARENT_PROCESS_LEVEL`,
+    `_PYI_APPLICATION_HOME_DIR`, `_MEIPASS2` e il vecchio `_MEI*` nel `PATH`, causando
+    blocchi o crash al riavvio dell'.exe aggiornato.
+    """
+    env = dict(os.environ if base_env is None else base_env)
+
+    exact_remove = {
+        "PYTHONHOME",
+        "PYTHONPATH",
+        "TCL_LIBRARY",
+        "TK_LIBRARY",
+        "QT_PLUGIN_PATH",
+        "QT_QPA_PLATFORM_PLUGIN_PATH",
+        "QML_IMPORT_PATH",
+        "QML2_IMPORT_PATH",
+    }
+    for key in list(env.keys()):
+        upper = key.upper()
+        if upper.startswith("_PYI_") or upper.startswith("_MEI") or upper in exact_remove:
+            env.pop(key, None)
+
+    mei_dir = meipass if meipass is not None else str(getattr(sys, "_MEIPASS", "") or "")
+    if mei_dir:
+        mei_norm = os.path.normcase(os.path.normpath(mei_dir))
+        for path_key in ("PATH", "Path"):
+            if path_key in env:
+                sep = ";" if ";" in env[path_key] or sys.platform.startswith("win") else os.pathsep
+                kept = []
+                for entry in env[path_key].split(sep):
+                    if not entry:
+                        continue
+                    entry_norm = os.path.normcase(os.path.normpath(entry))
+                    if (
+                        entry_norm == mei_norm
+                        or entry_norm.startswith(mei_norm + "\\")
+                        or entry_norm.startswith(mei_norm + "/")
+                    ):
+                        continue
+                    kept.append(entry)
+                env[path_key] = sep.join(kept)
+    return env
+
+
+def cleanup_old_update_artifacts(
+    target_exe: Path | None = None,
+    user_data_dir: Path | None = None,
+) -> None:
+    """Rimuove eventuali residui `.old` lasciati dalla sostituzione precedente."""
+    try:
+        exe_path = (target_exe or get_current_exe_path()).resolve()
+        old_backup = Path(f"{exe_path}.old")
+        if old_backup.exists():
+            old_backup.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+    try:
+        upd_dir = get_updates_dir(user_data_dir)
+        for stale in upd_dir.glob("*.part"):
+            stale.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def build_windows_updater_script(
     pid: int,
     target_exe: Path,
     staged_exe: Path,
     extra_args: list[str] | None = None,
+    log_file: Path | None = None,
 ) -> str:
-    """Genera il contenuto dello script `.cmd` che sostituisce l'.exe e riavvia l'app."""
+    """Genera lo script `.cmd` silenzioso che sostituisce l'.exe e riavvia la nuova versione."""
     target = str(target_exe)
+    target_dir = str(target_exe.parent)
     staged = str(staged_exe)
     backup = f"{target}.old"
+    log_path = str(log_file) if log_file else ""
     args_str = " ".join(f'"{a}"' for a in (extra_args or []))
-    launch_line = f'start "" "{target}" {args_str}'.rstrip()
+    launch_line = f'start "" /D "%TARGET_DIR%" "%TARGET%" {args_str}'.rstrip()
 
     lines = [
         "@echo off",
-        "chcp 65001 >NUL",
+        "chcp 65001 >NUL 2>&1",
         "setlocal EnableExtensions",
         f'set "TARGET={target}"',
+        f'set "TARGET_DIR={target_dir}"',
         f'set "STAGED={staged}"',
         f'set "BACKUP={backup}"',
         f"set PID={int(pid)}",
-        "",
-        "REM Attende la chiusura del vecchio processo (max ~30 secondi)",
-        "set /a RETRIES=0",
-        ":wait_exit",
-        'tasklist /FI "PID eq %PID%" /FO CSV /NH 2>NUL | findstr /C:",\\"%PID%\\"," >NUL',
-        "if errorlevel 1 goto replace_exe",
-        "set /a RETRIES+=1",
-        "if %RETRIES% GEQ 30 goto replace_exe",
-        "ping -n 2 127.0.0.1 >NUL",
-        "goto wait_exit",
-        "",
-        ":replace_exe",
-        "REM Attende brevemente che PyInstaller rilasci il file .exe",
-        "ping -n 2 127.0.0.1 >NUL",
-        "set /a MOVE_TRIES=0",
-        ":try_move",
-        'if exist "%BACKUP%" del /F /Q "%BACKUP%" >NUL 2>&1',
-        'move /Y "%TARGET%" "%BACKUP%" >NUL 2>&1',
-        "if errorlevel 1 (",
-        "    set /a MOVE_TRIES+=1",
-        "    if %MOVE_TRIES% GEQ 15 goto launch_existing",
-        "    ping -n 2 127.0.0.1 >NUL",
-        "    goto try_move",
-        ")",
-        'copy /Y /B "%STAGED%" "%TARGET%" >NUL 2>&1',
-        "if errorlevel 1 (",
-        '    move /Y "%BACKUP%" "%TARGET%" >NUL 2>&1',
-        "    goto launch_existing",
-        ")",
-        'del /F /Q "%STAGED%" >NUL 2>&1',
-        'del /F /Q "%BACKUP%" >NUL 2>&1',
-        "",
-        ":launch_existing",
-        "REM Pulisce le variabili interne di PyInstaller per evitare conflitti al riavvio",
-        'set "_MEIPASS2="',
-        'set "_PYI_ARCHIVE_FILE="',
-        'set "_PYI_APPLICATION_HOME_DIR="',
-        launch_line,
-        'del /F /Q "%~f0" >NUL 2>&1',
-        "endlocal",
-        "exit /b 0",
     ]
+    if log_path:
+        lines.append(f'set "LOG={log_path}"')
+        lines.append('>>"%LOG%" echo [%DATE% %TIME%] Avvio sostituzione aggiornamento (old PID=%PID%)')
+
+    lines.extend(
+        [
+            "REM Attende 2 secondi che la finestra e il bootloader PyInstaller si chiudano",
+            "ping -n 3 127.0.0.1 >NUL",
+            "",
+            "set /a TRIES=0",
+            ":try_replace",
+            'if exist "%BACKUP%" del /F /Q "%BACKUP%" >NUL 2>&1',
+            'move /Y "%TARGET%" "%BACKUP%" >NUL 2>&1',
+            "if errorlevel 1 (",
+            "    set /a TRIES+=1",
+            "    if %TRIES% GEQ 25 goto launch_app",
+            "    ping -n 2 127.0.0.1 >NUL",
+            "    goto try_replace",
+            ")",
+            'copy /Y /B "%STAGED%" "%TARGET%" >NUL 2>&1',
+            "if errorlevel 1 (",
+            '    move /Y "%BACKUP%" "%TARGET%" >NUL 2>&1',
+            "    set /a TRIES+=1",
+            "    if %TRIES% GEQ 25 goto launch_app",
+            "    ping -n 2 127.0.0.1 >NUL",
+            "    goto try_replace",
+            ")",
+            'del /F /Q "%STAGED%" >NUL 2>&1',
+            'del /F /Q "%BACKUP%" >NUL 2>&1',
+        ]
+    )
+    if log_path:
+        lines.append('>>"%LOG%" echo [%DATE% %TIME%] Sostituzione completata, avvio nuovo eseguibile')
+
+    lines.extend(
+        [
+            "",
+            ":launch_app",
+            launch_line,
+            'del /F /Q "%~f0" >NUL 2>&1',
+            "endlocal",
+            "exit /b 0",
+        ]
+    )
     return "\r\n".join(lines) + "\r\n"
 
 
@@ -528,7 +605,7 @@ def launch_windows_self_update(
     target_exe: Path | None = None,
     user_data_dir: Path | None = None,
 ) -> Path:
-    """Scrive il marker post-aggiornamento e lancia lo script `.cmd` di sostituzione e riavvio."""
+    """Scrive il marker post-aggiornamento e lancia lo script `.cmd` invisibile di sostituzione e riavvio."""
     if not sys.platform.startswith("win"):
         raise UpdateError("La sostituzione automatica dell'eseguibile è supportata solo su Windows.")
 
@@ -556,22 +633,30 @@ def launch_windows_self_update(
         user_data_dir=user_data_dir,
     )
 
+    log_file = get_updates_dir(user_data_dir) / "updater.log"
     script_content = build_windows_updater_script(
         pid=os.getpid(),
         target_exe=exe_path,
         staged_exe=staged_path,
+        log_file=log_file,
     )
     script_path = Path(tempfile.gettempdir()) / f"mcc_updater_{os.getpid()}.cmd"
     script_path.write_text(script_content, encoding="utf-8")
 
+    # NON combinare CREATE_NO_WINDOW con DETACHED_PROCESS (combinazione invalida su Windows
+    # che fa comparire la finestra nera del prompt).
     creationflags = (
         getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-        | getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
         | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
     )
+    clean_env = build_clean_relaunch_env()
     subprocess.Popen(
-        ["cmd.exe", "/c", str(script_path)],
-        cwd=str(exe_path.parent),
+        ["cmd.exe", "/d", "/c", str(script_path)],
+        cwd=tempfile.gettempdir(),
+        env=clean_env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
         close_fds=True,
         creationflags=creationflags,
     )

@@ -36,6 +36,7 @@ from app.auto_updater import (
     ReleaseInfo,
     UpdateError,
     check_for_update,
+    cleanup_old_update_artifacts,
     consume_update_notice,
     download_release_exe,
     get_effective_github_repo,
@@ -861,6 +862,8 @@ class MainWindow(QMainWindow):
     # ---- Auto-Aggiornamento via GitHub Releases ----
     def _run_startup_update_flow(self) -> None:
         """Mostra il popup se l'app si è appena aggiornata; altrimenti controlla nuove release."""
+        if is_frozen_windows_exe():
+            cleanup_old_update_artifacts()
         notice = consume_update_notice(current_version=__version__)
         if notice is not None:
             details = f"{__app_name__} si è aggiornato automaticamente alla versione v{notice.to_version}!"
@@ -1000,6 +1003,7 @@ class MainWindow(QMainWindow):
 
         self.statusBar().showMessage(f"Riavvio per completare l'aggiornamento a v{release.version}...")
         self.engine.disconnect()
+        self.close()
         app_inst = QApplication.instance()
         if app_inst is not None:
             app_inst.quit()
