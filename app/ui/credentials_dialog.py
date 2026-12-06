@@ -58,7 +58,7 @@ class CredentialEditDialog(QDialog):
         self.profile_combo = QComboBox()
         self.profile_combo.addItem("Tutti i modem (*)", ("*", "Tutti"))
         for prof in profiles:
-            self.profile_combo.addItem(f"[{prof.vendor}] {prof.name}", (prof.id, prof.vendor))
+            self.profile_combo.addItem(prof.vendor or prof.name, (prof.id, prof.vendor))
         if entry:
             self._select_profile(entry.profile_id)
         form.addRow("Modem / Profilo:", self.profile_combo)

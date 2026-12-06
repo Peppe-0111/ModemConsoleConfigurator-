@@ -267,7 +267,7 @@ class MainWindow(QMainWindow):
             else None
         )
         self.conn_settings = ConnectionSettings(
-            baudrate=self.app_settings.default_baudrate,
+            baudrate=9600,
             line_delay_ms=self.app_settings.line_delay_ms,
             auto_login=self.app_settings.auto_login_enabled,
         )
@@ -516,8 +516,7 @@ class MainWindow(QMainWindow):
         self.tab_profiles.profiles_updated.connect(self._load_profiles_into_combo)
         self.tab_profiles.settings_saved.connect(self._save_settings)
         self.tab_profiles.check_updates_requested.connect(self._check_updates_manual)
-        idx4 = self.tabs.addTab(self._wrap_scrollable(self.tab_profiles), "5. Profili")
-        self.tabs.setTabToolTip(idx4, "Gestione Profili Modem/Router e Impostazioni")
+        self.tab_profiles.hide()
 
         splitter.addWidget(self.tabs)
 
@@ -670,9 +669,20 @@ class MainWindow(QMainWindow):
         self.profile_combo.blockSignals(True)
         self.profile_combo.clear()
         profiles = self.profile_manager.list_profiles()
+        vendor_counts: dict[str, int] = {}
+        for p in profiles:
+            key = (p.vendor or p.name).strip().lower()
+            vendor_counts[key] = vendor_counts.get(key, 0) + 1
+
         selected_idx = 0
         for idx, profile in enumerate(profiles):
-            self.profile_combo.addItem(f"[{profile.vendor}] {profile.name}", profile.id)
+            vendor_label = (profile.vendor or profile.name).strip()
+            label = (
+                vendor_label
+                if vendor_counts.get(vendor_label.lower(), 0) <= 1
+                else f"{vendor_label} ({profile.name})"
+            )
+            self.profile_combo.addItem(label, profile.id)
             if preferred_id and profile.id == preferred_id:
                 selected_idx = idx
         self.profile_combo.blockSignals(False)
@@ -695,13 +705,13 @@ class MainWindow(QMainWindow):
 
         if not self.engine.is_connected:
             prof_conn = profile.get_serial_settings()
-            self.conn_settings.baudrate = prof_conn.baudrate
+            self.conn_settings.baudrate = 9600
             self.conn_settings.bytesize = prof_conn.bytesize
             self.conn_settings.parity = prof_conn.parity
             self.conn_settings.stopbits = prof_conn.stopbits
             self.conn_settings.line_ending = prof_conn.line_ending
             self.conn_settings.line_delay_ms = prof_conn.line_delay_ms
-            self.baud_combo.setCurrentText(str(prof_conn.baudrate))
+            self.baud_combo.setCurrentText("9600")
 
             # Imposta automaticamente il tipo di connessione consigliato dal profilo (es. Telnet LAN per ADB)
             mode_idx = self.conn_mode_combo.findData(profile.default_connection_mode)
@@ -716,7 +726,7 @@ class MainWindow(QMainWindow):
         self.tab_cloud.set_profile(profile)
         self.tab_full.set_profile(profile)
         self.tab_quick.set_profile(profile)
-        self.statusBar().showMessage(f"Profilo attivo: {profile.name}")
+        self.statusBar().showMessage(f"Modem selezionato: {profile.vendor}")
 
     def _save_settings(self, settings: AppSettings) -> None:
         self.app_settings = settings
