@@ -45,7 +45,7 @@ jobs:
           if repo:
               text = re.sub(
                   r'__github_repo__\s*=\s*"[^"]*"',
-                  f'__github_repo__ = {json.dumps(repo)}',
+                  lambda _m: f'__github_repo__ = {json.dumps(repo)}',
                   text,
               )
 
@@ -53,7 +53,7 @@ jobs:
           if token:
               text = re.sub(
                   r'__github_token__\s*=\s*"[^"]*"',
-                  f'__github_token__ = {json.dumps(token)}',
+                  lambda _m: f'__github_token__ = {json.dumps(token)}',
                   text,
               )
 
@@ -64,7 +64,7 @@ jobs:
               if version:
                   text = re.sub(
                       r'__version__\s*=\s*"[^"]*"',
-                      f'__version__ = {json.dumps(version)}',
+                      lambda _m: f'__version__ = {json.dumps(version)}',
                       text,
                   )
 

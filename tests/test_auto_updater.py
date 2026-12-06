@@ -347,17 +347,19 @@ class TestAutoUpdater(unittest.TestCase):
             storage_thread.join(timeout=2)
 
     def test_build_windows_updater_script_contents(self) -> None:
+        target = Path("C:/Tools/ModemConsoleConfigurator.exe")
+        staged = Path("C:/Users/Peppe/AppData/Roaming/ModemConsoleConfigurator/updates/new.exe")
         script = build_windows_updater_script(
             pid=4321,
-            target_exe=Path("C:/Tools/ModemConsoleConfigurator.exe"),
-            staged_exe=Path("C:/Users/Peppe/AppData/Roaming/ModemConsoleConfigurator/updates/new.exe"),
+            target_exe=target,
+            staged_exe=staged,
         )
         self.assertIn("chcp 65001 >NUL", script)
         self.assertIn("set PID=4321", script)
         self.assertIn('copy /Y /B "%STAGED%" "%TARGET%"', script)
         self.assertIn('set "_MEIPASS2="', script)
         self.assertIn('set "_PYI_ARCHIVE_FILE="', script)
-        self.assertIn('start "" "C:/Tools/ModemConsoleConfigurator.exe"', script)
+        self.assertIn(f'start "" "{target}"', script)
 
 
 if __name__ == "__main__":
