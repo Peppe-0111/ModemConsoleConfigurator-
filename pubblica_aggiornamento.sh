@@ -4,14 +4,21 @@
 #
 # Uso:
 #   ./pubblica_aggiornamento.sh 1.0.1 "Breve descrizione delle novità"
+#   ./pubblica_aggiornamento.sh --no-push 1.0.1 "Prepara solo commit e tag locali"
 
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
 
+NO_PUSH=0
+if [[ "${1:-}" == "--no-push" ]]; then
+    NO_PUSH=1
+    shift
+fi
+
 if [[ $# -lt 1 ]]; then
-    echo "Uso: $0 <versione> [descrizione]"
+    echo "Uso: $0 [--no-push] <versione> [descrizione]"
     echo "Esempio: $0 1.0.1 \"Migliorato auto-login Cisco\""
     exit 1
 fi
@@ -65,10 +72,15 @@ if ! git diff --cached --quiet; then
 fi
 git tag -a "$TAG" -m "$MSG"
 
+if [[ "$NO_PUSH" -eq 1 ]]; then
+    echo "[4/4] --no-push attivo: commit e tag ${TAG} pronti in locale."
+    echo "      Per pubblicare esegui: git push origin $(git rev-parse --abbrev-ref HEAD) ${TAG}"
+    exit 0
+fi
+
 echo "[4/4] Push su GitHub (branch + tag ${TAG})..."
 CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-git push origin "$CURRENT_BRANCH"
-git push origin "$TAG"
+git push origin "$CURRENT_BRANCH" "$TAG"
 
 echo ""
 echo "[OK] Tag ${TAG} pubblicato su GitHub!"
