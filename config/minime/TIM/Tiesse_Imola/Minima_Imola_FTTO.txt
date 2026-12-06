@@ -1,0 +1,9 @@
+set eth0 no-ipaddr
+set eth0 speed auto
+set eth0 on
+set vlan eth0.3621 description TGU-05513540221 Accesso FTTO
+set vlan add vid 3621 interface eth0 protocol 802.1q
+set vlan eth0.3621 qlen 256
+set vlan eth0.3621 ipaddr 194.243.53.199 netmask 255.255.255.254
+set route net 0.0.0.0 netmask 0.0.0.0 gw 194.243.53.198
+save

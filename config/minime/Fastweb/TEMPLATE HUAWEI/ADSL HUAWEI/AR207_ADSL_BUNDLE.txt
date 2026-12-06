@@ -1,0 +1,27 @@
+interface ATM<SLOT>/0/0.100
+mtu 1500
+description Collegamento WAN SHDSL <ULL/WS>  ID <TD Cliente> vs BNG/BRAS <BNG/BRAS HOSTNAME>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+pvc <VPI 1>/<VCI 1> 
+  map ip <IP WAN DATA PE> broadcast
+  oam loopback up 5 down 5 retry-frequency 5
+pvc-group <VPI 1>/<VCI 1>
+  pvc <VPI 2>/<VCI 2>
+   oam loopback up 5 down 5 retry-frequency 5
+  ip precedence <VPI 1>/<VCI 1> 2 7
+  ip precedence <VPI 2>/<VCI 2> 0 1
+  pvc-protect <VPI 1>/<VCI 1> individual
+  pvc-protect <VPI 2>/<VCI 2> individual
+#
+aaa
+local-user original password cipher entity privilege level 15
+local-user original ftp-directory flash:
+local-user original service-type ftp telnet terminal ssh
+#
+user-interface maximum-vty 15
+user-interface vty0 14
+idle-timeout 5 0
+authentication-mode aaa
+user privilege level 15
+protocol inbound telnet
+#

@@ -1,0 +1,74 @@
+####################### SHDSL EFM #####################################
+
+#
+#------------------Configurazione comune a tutti------------------------------
+#
+set workmode slot <slot-id> shdsl ptm 
+#
+#------------------Configurazione SHDSL EFM 2 Mbps------------------------
+#
+# *NOTA OPERATIVA*: Nel caso si stia configurando una linea a # 2Mbit non è necessaria alcuna modifica sull’interfaccia.
+#
+#------------------Configurazione SHDSL EFM 4 Mbps------------------------
+#
+# *NOTA OPERATIVA*: è necessario effettuare uno shutdown di # tutte le interfacce Ethernet associate alla linea SHDSL EFM # (<Slot>/0/x) prima di effettuare qualsiasi modifica. (2)
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA2>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA3>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA4>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA1>
+shdsl bind efm 2 
+interface Ethernet<SLOT>/0/<PORTA1>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA2>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA3>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA4>
+undo shutdown 
+#
+#------------------Configurazione SHDSL EFM 8/10/12 Mbps---------------
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA2>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA3>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA4>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA1>
+shdsl bind efm 4 
+interface Ethernet<SLOT>/0/<PORTA1>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA2>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA3>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA4>
+undo shutdown 
+#
+#
+#------------------Configurazione SHDSL EFM 8/10/12 Mbps---------------
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+shutdown
+shdsl bind efm 4
+undo shutdown 
+#
+#------------------Configurazione comune a tutti------------------------------
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+description Connessione verso FASTWEB
+set flow-stat interval 30
+#
+interface Ethernet<SLOT>/0/<PORTA1>.<VLAN ID DATI> 
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI> 
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+#

@@ -1,0 +1,14 @@
+{
+  "cloud_source_type": "http_index",
+  "cloud_url": "https://tuo-cloud.esempio.it/configurazioni/index.json",
+  "cloud_local_dir": "",
+  "cloud_auth_type": "none",
+  "cloud_token": "",
+  "cloud_username": "",
+  "cloud_password": "",
+  "default_profile_id": "cisco_ios",
+  "default_baudrate": 9600,
+  "line_delay_ms": 120,
+  "log_directory": "",
+  "auto_save_logs": true
+}

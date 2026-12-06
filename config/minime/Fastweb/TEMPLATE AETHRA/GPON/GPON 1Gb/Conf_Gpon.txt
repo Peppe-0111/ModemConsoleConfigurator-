@@ -1,0 +1,42 @@
+
+
+ ***conf GPON con ONT INTERNA (SFP)***     
+top
+set system name <hostname>
+system password ADMIN <empty> entity entity**
+top
+set eth1 media-mode sfp
+add interfaces IFC eth1 eth1
+
+>>per la raggiungibilità IP<<
+set interfaces eth1 description "Connessione verso FASTWEB"
+add interfaces IFC eth1 802.1QP <vlanID> eth1_dati
+set interfaces eth1_dati description Collegamento Dati GPON
+set interfaces eth1_dati ip address <ip/mask>
+set interfaces eth1_dati ip defaultrouter <rotta>
+top
+add ip route 0.0.0.0 0.0.0.0 <rotta>
+del interfaces IFC eth0
+save
+
+
+**per clienti  small usarela seguente stringa
+system password ADMIN <empty> saetta saetta
+
+
+****in caso di prove con fiberroad esterno****
+top
+add interfaces IFC eth1 eth1
+set eth1 link-mode auto
+
+>>per la raggiungibilità IP<<
+system password ADMIN <empty> entity entity***
+set interfaces eth1 description "Connessione verso FASTWEB"
+add interfaces IFC eth1 802.1QP <vlanID> eth1_dati
+set interfaces eth1_dati description Collegamento Dati GPON
+set interfaces eth1_dati ip address <ip/mask>
+set interfaces eth1_dati ip defaultrouter <rotta>
+top
+add ip route 0.0.0.0 0.0.0.0 <rotta>
+del interfaces IFC eth0
+save

@@ -1,0 +1,26 @@
+
+
+dhcp enable
+
+interface <<Fast/GigabitEthernet_WAN>>
+description Link WAN
+set flow-stat interval 30
+ip address dhcp-alloc
+
+interface Tunnel 0/0/1
+description if Tunnel vso Concentratore Principale
+ip address <IP> <MASK>
+set flow-stat interval 30
+tunnel-protocol gre
+ source <<Fast/GigabitEthernet_WAN>>
+ destination 93.62.92.141
+
+interface Tunnel 0/0/2 
+description if Tunnel vso Concentratore Secondario
+ip address <IP2> <MASK2>
+set flow-stat interval 30
+tunnel-protocol gre
+ source <<Fast/GigabitEthernet_WAN>>
+ destination 93.62.92.142
+
+ip route-static <IP> <MASK> <PE> preference 1 

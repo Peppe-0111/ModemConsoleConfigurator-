@@ -1,0 +1,23 @@
+top
+set xdsl0 off
+restart save-conf
+
+**se USATE MC 1P**
+top
+set eth1 link-mode 100-full
+add interfaces IFC eth1
+set interfaces eth1 ip address <IP WAN CPE>/<PREFIX LENGTH>
+set interfaces eth1 ip defaultrouter <IP DATI PE>
+add interfaces IFC eth1
+set interfaces eth1 ip address <IP WAN CPE>/<PREFIX LENGTH>
+set interfaces eth1 ip defaultrouter <IP DATI PE>
+add ip route default <ip dati pe>
+
+**SE USATE SFP METTETE QUESTA**
+Top
+set eth1 media-mode sfp
+set eth1 link-mode 100-full
+add interfaces IFC eth1
+set interfaces eth1 ip address <IP WAN CPE>/<PREFIX LENGTH>
+set interfaces eth1 ip defaultrouter <IP DATI PE>
+add ip route default <ip dati pe>

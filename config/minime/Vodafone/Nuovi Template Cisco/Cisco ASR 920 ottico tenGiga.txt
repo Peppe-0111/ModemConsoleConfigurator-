@@ -1,0 +1,183 @@
+!
+hostname 0571RMCPE6
+!
+boot-start-marker
+boot-end-marker
+!
+!
+vrf definition INFRANET
+ !
+ address-family ipv4
+ exit-address-family
+ !
+ address-family ipv6
+ exit-address-family
+!
+vrf definition INTERNET
+ !
+ address-family ipv4
+ exit-address-family
+ !
+ address-family ipv6
+ exit-address-family
+!
+vrf definition Mgmt-intf
+ !
+ address-family ipv4
+ exit-address-family
+ !
+ address-family ipv6
+ exit-address-family
+!
+security authentication failure rate 3 log
+security passwords min-length 8
+logging buffered 128000
+no logging console
+no logging monitor
+!
+no ip http server
+no ip http secure-server
+no aaa new-model
+clock timezone ITALY 1 0
+clock summer-time summertime recurring last Sun Mar 3:00 last Sun Oct 3:00
+facility-alarm critical exceed-action shutdown
+no ip source-route
+ip options drop
+!
+no ip bootp server
+!
+ip domain-name ims.vodafone.it
+!
+ip ssh version 2
+!
+crypto key generate rsa 
+!
+!
+no ip domain lookup
+ip domain name ims.vodafone.it
+no ip dhcp use vrf connected
+ip dhcp bootp ignore
+!
+!
+!
+ipv6 unicast-routing
+ipv6 multicast-routing
+!
+!
+!
+!
+!
+!
+!
+multilink bundle-name authenticated
+!         
+!
+license feature port bulk
+license udi pid ASR-920-4SZ-A sn CAT2043U10C
+license boot level metroipaccess
+archive
+ log config
+  logging enable
+  notify syslog contenttype plaintext
+  hidekeys
+ path flash:archived-config
+ write-memory
+!
+sdm prefer default 
+!
+username si privilege 10 password 7 111A10151601181B00
+username ato privilege 15 password 7 15131F03142B38373F37
+!
+redundancy
+!
+!
+!
+interface GigabitEthernet0/0/1
+ vrf forwarding INTERNET
+ ip address 2.42.227.193 255.255.255.192
+ media-type sfp
+ negotiation auto
+!
+interface TenGigabitEthernet0/0/2
+ description *** Connessione WAN vs BNG ***
+ no negotiation auto
+ no ip address
+ load-interval 30
+ service-policy output WAN_parent_policy
+ service instance 1035 ethernet
+  description **** WAN - VOCE-MANAGEMENT ***
+  encapsulation dot1q 1035
+  rewrite ingress tag pop 1 symmetric
+  bridge-domain 1035
+ !
+ service instance 1036 ethernet
+  description **** WAN - INTERNET ***
+  encapsulation dot1q 1036
+  rewrite ingress tag pop 1 symmetric
+  bridge-domain 1036
+ !
+ service instance 1037 ethernet
+  description **** WAN - INTRANET ***
+  encapsulation dot1q 1037
+  rewrite ingress tag pop 1 symmetric
+  bridge-domain 1037
+ !
+ service instance 1038 ethernet
+  description **** WAN - INFRANET ***
+  encapsulation dot1q 1038
+  rewrite ingress tag pop 1 symmetric
+  bridge-domain 1038
+ !
+!
+interface BDI1035
+ description *** WAN CLIENTE VOCE ***
+ ip address 1.39.138.5 255.255.254.0
+ no shutdown
+!
+interface BDI1036
+ description *** WAN DATI INTERNET***
+ vrf forwarding INTERNET
+ ip address 100.69.43.4 255.255.255.128
+!
+interface BDI1037
+ description *** WAN DATI INTRANET***
+ ip address 100.65.29.10 255.255.255.252
+!
+interface BDI1038
+ description *** WAN DATI INFRANET***
+ vrf forwarding INFRANET
+ ip address 100.66.4.2 255.255.255.252
+!
+!
+ip forward-protocol nd
+!
+no ip http server
+no ip http secure-server
+ip tftp source-interface GigabitEthernet0
+ip route 0.0.0.0 0.0.0.0 1.10.64.1
+!
+!
+!
+!
+control-plane
+!
+!
+line con 0
+ exec-timeout 5 0
+ privilege level 15
+ login local
+ stopbits 1
+line aux 0
+ no exec
+ transport output none
+ stopbits 1
+line vty 0 4
+ exec-timeout 5 0
+ privilege level 15
+ login local
+ transport input ssh
+!
+
+!
+!         
+end

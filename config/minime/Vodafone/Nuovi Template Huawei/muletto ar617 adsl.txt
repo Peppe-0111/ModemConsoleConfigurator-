@@ -1,0 +1,245 @@
+<muletto>di curr
+[V300R022C00SPC100]
+#
+ sysname muletto
+#
+ drop illegal-mac alarm
+#
+vlan batch 30
+#
+authentication-profile name default_authen_profile
+authentication-profile name dot1x_authen_profile
+authentication-profile name dot1xmac_authen_profile
+authentication-profile name mac_authen_profile
+authentication-profile name multi_authen_profile
+authentication-profile name portal_authen_profile
+#
+ set workmode slot 0 VDSL atm
+#
+dhcp enable
+#
+system lock type none
+#
+vlan 30
+ name VRUD_SCENARIO_DATI
+#
+radius-server template default            
+#
+pki realm default
+ certificate-check none
+#
+ssl policy default_policy type server
+ pki-realm default
+ version tls1.2 
+ ciphersuite rsa_aes_128_sha256 rsa_aes_256_sha256 ecdhe_rsa_aes128_gcm_sha256 ecdhe_rsa_aes256_gcm_sha384 
+#
+acl number 2098  
+ rule 0 permit source 91.80.33.11 0 
+ rule 1 permit source 91.80.34.11 0 
+ rule 5 permit source 91.80.33.12 0 
+ rule 6 permit source 91.80.34.12 0 
+ rule 10 permit source 91.80.33.13 0 
+ rule 11 permit source 91.80.34.13 0 
+ rule 15 permit source 91.80.33.14 0 
+ rule 16 permit source 91.80.34.14 0 
+ rule 20 permit source 91.80.33.28 0 
+ rule 21 permit source 91.80.34.30 0 
+ rule 25 permit source 91.80.33.29 0 
+ rule 26 permit source 91.80.34.31 0 
+ rule 30 permit source 91.80.33.30 0 
+ rule 31 permit source 91.80.34.28 0      
+ rule 35 permit source 91.80.33.31 0 
+ rule 36 permit source 91.80.34.29 0 
+ rule 40 permit source 91.80.39.72 0 
+ rule 45 permit source 91.80.39.73 0 
+ rule 50 permit source 91.80.32.25 0 
+ rule 55 permit source 91.80.32.26 0 
+ rule 60 permit source 91.80.37.4 0 
+ rule 65 permit source 91.80.37.5 0 
+ rule 70 permit source 91.80.37.6 0 
+ rule 71 permit source 91.80.37.26 0 
+ rule 75 permit source 91.80.37.164 0 
+ rule 80 permit source 91.80.37.165 0 
+ rule 85 permit source 91.80.37.166 0 
+ rule 86 permit source 91.80.37.172 0 
+ rule 110 permit source 91.80.33.74 0 
+ rule 115 permit source 91.80.34.74 0 
+ rule 120 permit source 91.80.33.15 0 
+ rule 125 permit source 91.80.34.15 0 
+#
+ike proposal default
+ encryption-algorithm aes-256 aes-192 aes-128 
+ dh group14 
+ authentication-algorithm sha2-512 sha2-384 sha2-256 
+ authentication-method pre-share          
+ integrity-algorithm hmac-sha2-256 
+ prf hmac-sha2-256 
+#
+free-rule-template name default_free_rule
+#
+portal-access-profile name portal_access_profile
+#
+aaa
+ authentication-scheme default
+  authentication-mode local
+ authentication-scheme radius
+  authentication-mode radius
+ authentication-scheme vdf
+  authentication-mode hwtacacs local
+ authorization-scheme default
+  authorization-mode local
+ authorization-scheme vdf
+  authorization-mode hwtacacs local
+  authorization-cmd 3 hwtacacs local
+ accounting-scheme default
+  accounting-mode none
+ accounting-scheme vdf
+  accounting-mode hwtacacs
+  accounting start-fail online            
+ domain default
+  authentication-scheme default
+  accounting-scheme default
+  radius-server default
+ domain default_admin
+  authentication-scheme default
+  accounting-scheme default
+ domain system
+  authentication-scheme radius
+  accounting-scheme default
+  radius-server default
+ domain vodafone.it
+  authentication-scheme vdf
+  accounting-scheme vdf
+  authorization-scheme vdf
+  radius-server default
+ local-user si privilege level 1
+ local-user si service-type terminal
+ local-user ato password irreversible-cipher $1a$BmX+A<j8HB$vQyXE7F%1<Z7L}8/c~f.04.b<(/=nG$-R9<Rzgz=$
+ local-user ato privilege level 15
+ local-user ato service-type terminal ssh
+ local-user admin password irreversible-cipher $1a$:3i`C"RIV;$6Mo#Dm{*X8u/./Xi7"-ZQ*7|MZ8j,!s+qx-iL.\6$
+ local-user admin privilege level 15
+ local-user admin service-type terminal http
+#
+web
+ set fast-configuration state disable
+ user-set Default
+ user-set VIP
+#
+firewall zone Local
+#
+mi-server
+#
+interface Vlanif1
+ ip address 192.168.1.1 255.255.255.0
+ dhcp select interface
+#
+interface Vlanif30
+#
+interface GigabitEthernet0/0/0
+ port link-type access
+ port default vlan 30
+#
+interface GigabitEthernet0/0/1
+#
+interface GigabitEthernet0/0/2
+#                                         
+interface GigabitEthernet0/0/3
+#
+interface GigabitEthernet0/0/4
+#
+interface GigabitEthernet0/0/5
+ description VirtualPort
+#
+interface Wlan-Bss7
+ port hybrid tagged vlan 1
+
+
+interface Virtual-Ethernet0/0/1
+ ip address 1.22.2.69 255.255.128.0
+#                                         
+interface Virtual-Ethernet0/0/2
+ ip address 31.27.69.74 255.255.255.252
+
+
+
+#
+interface Atm0/0/0
+ description *** Link ADSL To Vodafone Network ***
+#
+interface Atm0/0/0.1 p2p
+ pvc 10/35
+  map bridge Virtual-Ethernet0/0/1
+#
+interface Atm0/0/0.2 p2p
+ pvc 10/36
+  map bridge Virtual-Ethernet0/0/2
+#
+#
+interface NULL0
+#
+cellular profile default
+ modem auto-recovery dial action modem-reboot fail-times 128
+ modem auto-recovery icmp-unreachable action modem-reboot
+ modem auto-recovery services-unavailable action modem-reboot test-times 0 interval 3600
+#
+undo icmp name timestamp-request receive
+#
+ snmp-agent local-engineid 800007DB03E8D76541E1CD
+ snmp-agent trap enable
+#
+ sftp server enable 
+ stelnet server enable 
+ ssh server cipher aes256_ctr 3des_cbc
+ ssh server hmac sha2_256 md5
+ ssh server permit interface Atm0/0/0
+#
+ http secure-server ssl-policy default_policy
+ http secure-server enable
+ http server permit interface GigabitEthernet0/0/0 Wlan-Radio0/0/0
+#
+ip route-static 0.0.0.0 0.0.0.0 1.22.0.1
+#
+fib regularly-refresh disable
+#
+user-interface con 0
+ authentication-mode aaa
+user-interface vty 0
+ acl 2098 inbound
+ authentication-mode aaa
+ user privilege level 15
+user-interface vty 1 4
+ acl 2098 inbound
+ authentication-mode aaa
+#
+wlan
+ wmm-profile name wmmf id 0
+ traffic-profile name traf id 0
+ security-profile name secf id 0
+ radio-profile name radiof id 0
+  wmm-profile id 0
+#
+interface Wlan-Radio0/0/0
+ radio-profile id 0                       
+#
+interface Wlan-Radio0/0/1
+#
+dot1x-access-profile name dot1x_access_profile
+#
+mac-access-profile name mac_access_profile
+#
+voice 
+ #
+ diagnose
+#
+ops
+#
+autostart
+#
+secelog
+#
+ ms-channel 
+
+#
+return
+<muletto>  

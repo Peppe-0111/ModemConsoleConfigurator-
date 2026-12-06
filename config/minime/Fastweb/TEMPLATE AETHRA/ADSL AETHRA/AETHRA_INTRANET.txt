@@ -1,0 +1,22 @@
+top
+add atm vcc 0
+set atm vcc0 traffic-type UBR 1024
+set atm vcc0 vpi 8 
+set atm vcc0 vci 35
+add interfaces IFC vcc0 802.3 vcc0
+set interfaces vcc0 ip address 10.72.249.65/30
+set interfaces vcc0 ip defaultrouter 10.72.249.66
+top
+system password ADMIN <empty> saetta saetta
+top
+aaa 
+add profile radiusauth
+top
+aaa radiusauth
+add 10.0.120.120 residenziale 1814
+add 10.0.120.121 residenziale 1814
+top
+aaa
+set local-ip-address 93.54.5.175
+top
+set system aaa-profile radiusauth

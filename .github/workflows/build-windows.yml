@@ -1,0 +1,101 @@
+name: Build & Release Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Inject GitHub repo, read-only token, and release version
+        shell: python
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          UPDATE_READ_TOKEN: ${{ secrets.UPDATE_READ_TOKEN }}
+        run: |
+          import json, os, re
+          from pathlib import Path
+
+          init_path = Path("app/__init__.py")
+          text = init_path.read_text(encoding="utf-8")
+
+          repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+          if repo:
+              text = re.sub(
+                  r'__github_repo__\s*=\s*"[^"]*"',
+                  f'__github_repo__ = {json.dumps(repo)}',
+                  text,
+              )
+
+          token = os.environ.get("UPDATE_READ_TOKEN", "").strip()
+          if token:
+              text = re.sub(
+                  r'__github_token__\s*=\s*"[^"]*"',
+                  f'__github_token__ = {json.dumps(token)}',
+                  text,
+              )
+
+          version = ""
+          if os.environ.get("GITHUB_REF_TYPE") == "tag":
+              tag = os.environ.get("GITHUB_REF_NAME", "").strip()
+              version = tag[1:] if tag.lower().startswith("v") else tag
+              if version:
+                  text = re.sub(
+                      r'__version__\s*=\s*"[^"]*"',
+                      f'__version__ = {json.dumps(version)}',
+                      text,
+                  )
+
+          init_path.write_text(text, encoding="utf-8")
+          print(f"Configured build -> repo={repo!r}, tag_version={version!r}, private_token={'SET' if token else 'NONE'}")
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build Windows executable
+        run: pyinstaller --clean --noconfirm ModemConsoleConfigurator.spec
+
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 "dist/ModemConsoleConfigurator.exe").Hash.ToLower()
+          "$hash  ModemConsoleConfigurator.exe" | Out-File -FilePath "dist/ModemConsoleConfigurator.exe.sha256" -Encoding ascii -NoNewline
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModemConsoleConfigurator-Windows-EXE
+          path: |
+            dist/ModemConsoleConfigurator.exe
+            dist/ModemConsoleConfigurator.exe.sha256
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/ModemConsoleConfigurator.exe
+            dist/ModemConsoleConfigurator.exe.sha256

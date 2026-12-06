@@ -1,0 +1,115 @@
+{
+  "id": "mikrotik_routeros",
+  "name": "MikroTik RouterOS (v6 / v7)",
+  "vendor": "MikroTik",
+  "description": "Profilo per router e access point MikroTik RouterOS tramite porta seriale/console (115200 baud).",
+  "serial": {
+    "baudrate": 115200,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "xonxoff": false,
+    "rtscts": false,
+    "line_ending": "\r\n",
+    "line_delay_ms": 150
+  },
+  "cli": {
+    "comment_prefixes": ["#"],
+    "pager_prompts": ["-- [Q quit|D dump|down]"],
+    "pager_continue_key": " ",
+    "enter_privileged": [],
+    "enter_config": [],
+    "exit_config": [],
+    "save_config": ["/system backup save name=backup-console"],
+    "factory_reset": ["/system reset-configuration no-defaults=no skip-backup=yes", "y"],
+    "reboot_device": ["/system reboot", "y"],
+    "show_running_config": ["/export terse"],
+    "default_lan_interface": "bridge",
+    "lan_interfaces": ["bridge", "bridge-lan", "ether2", "ether3"],
+    "default_port_interface": "ether2",
+    "port_interfaces": ["ether1", "ether2", "ether3", "ether4", "ether5", "sfp1"],
+    "default_wifi_interface": "wlan1",
+    "wifi_interfaces": ["wlan1", "wlan2", "wifi1", "wifi2"],
+    "default_wan_interface": "ether1",
+    "wan_interfaces": ["ether1", "sfp1", "pppoe-out1"],
+    "default_usb_path": "usb1/"
+  },
+  "templates": {
+    "usb_list_files": [
+      "/file print where name~\"{usb_path}\""
+    ],
+    "usb_update_copy_and_boot": [
+      "/file print where name~\"{firmware_file}\"",
+      "/system package update check-for-updates",
+      "/system routerboard upgrade"
+    ],
+    "usb_update_direct": [
+      "/system routerboard settings set auto-upgrade=yes",
+      "/system reboot"
+    ],
+    "usb_reload": [
+      "/system reboot",
+      "y"
+    ],
+    "usb_config_list": [
+      "/file print where name~\"usb\""
+    ],
+    "usb_config_startup": [
+      "/import file-name={usb_path}{config_file}"
+    ],
+    "usb_config_direct": [
+      "/system backup load name={usb_path}{config_file}"
+    ],
+    "usb_config_reload": [
+      "/system reboot",
+      "y"
+    ],
+    "lan_ip_change": [
+      "/ip address remove [find interface={interface}]",
+      "/ip address add address={ip_address}/{cidr} interface={interface} comment=\"LAN configurata da Console\""
+    ],
+    "lan_dhcp_pool": [
+      "/ip pool set [find name=default-dhcp] ranges={dhcp_exclude_start}-{dhcp_exclude_end}",
+      "/ip dhcp-server network set [find] address={network_address}/{cidr} gateway={ip_address} dns-server={dns_server}"
+    ],
+    "lan_vlan_add": [
+      "/interface vlan add name=vlan{vlan_id}-{vlan_name} vlan-id={vlan_id} interface=bridge",
+      "/ip address add address={ip_address}/{cidr} interface=vlan{vlan_id}-{vlan_name} comment=\"{vlan_name}\""
+    ],
+    "lan_vlan_dhcp": [
+      "/ip pool add name=pool-vlan{vlan_id} ranges={dhcp_start}-{dhcp_end}",
+      "/ip dhcp-server add name=dhcp-vlan{vlan_id} interface=vlan{vlan_id}-{vlan_name} address-pool=pool-vlan{vlan_id} disabled=no",
+      "/ip dhcp-server network add address={network_address}/{cidr} gateway={ip_address} dns-server={dns_server}"
+    ],
+    "lan_vlan_port_assign": [
+      "/interface bridge port set [find interface={port_iface}] pvid={vlan_id}"
+    ],
+    "port_forward": [
+      "/ip firewall nat add chain=dstnat protocol={protocol} dst-port={external_port} action=dst-nat to-addresses={internal_ip} to-ports={internal_port} comment=\"{description}\""
+    ],
+    "port_access": [
+      "/interface ethernet set {interface} comment=\"{description}\" disabled={mikrotik_disabled}",
+      "/interface bridge port set [find interface={interface}] pvid={access_vlan} frame-types=admit-only-untagged-and-priority-tagged ingress-filtering=yes"
+    ],
+    "port_trunk": [
+      "/interface ethernet set {interface} comment=\"{description}\" disabled={mikrotik_disabled}",
+      "/interface bridge port set [find interface={interface}] pvid={native_vlan} frame-types=admit-all ingress-filtering=yes",
+      "/interface bridge vlan add bridge=bridge tagged={interface} vlan-ids={allowed_vlans}"
+    ],
+    "wifi_add": [
+      "/interface wireless security-profiles add name=\"sec-{ssid}\" authentication-types=wpa2-psk mode=dynamic-keys wpa2-pre-shared-key=\"{password}\"",
+      "/interface wireless add name=\"wlan-{ssid}\" master-interface={radio_interface} ssid=\"{ssid}\" security-profile=\"sec-{ssid}\" vlan-mode=use-tag vlan-id={vlan_id} disabled={mikrotik_wifi_disabled}"
+    ],
+    "wifi_modify": [
+      "/interface wireless security-profiles set [find name=\"sec-{ssid}\"] wpa2-pre-shared-key=\"{password}\"",
+      "/interface wireless set [find ssid=\"{ssid}\"] vlan-id={vlan_id} disabled={mikrotik_wifi_disabled}"
+    ]
+  },
+  "helpers": {
+    "voice_vlan_format": "",
+    "admin_up": "no",
+    "admin_down": "yes",
+    "wifi_enable": "no",
+    "wifi_disable": "yes"
+  }
+}

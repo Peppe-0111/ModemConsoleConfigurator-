@@ -1,0 +1,20 @@
+#
+interface Serial <SLOT>/0/0
+bandwidth 1024
+ undo ip address 
+link-protocol fr ietf
+ fr lmi type ansi
+ description Linea Principale
+ set flow-stat interval 30
+ virtualbaudrate 2048000 
+
+#
+interface Serial<SLOT>/0/0.100
+ fr pvc-group serial<SLOT>/0/0.100
+  fr dlci 101
+  fr dlci 100
+  fr ip precedence 101 2 7
+  fr ip precedence 100 0 1
+ fr map ip <IP WAN DATA PE> pvc-group serial<SLOT>/0/0.100 broadcast
+ ip address <IP WAN DATA CPE> 255.255.255.252
+#

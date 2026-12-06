@@ -1,0 +1,16 @@
+
+ 
+ATM:
+
+#
+interface Ima-group2/0/0
+set flow-stat interval 30
+ima-standard standard-v10
+#
+
+Circuito nuovo - Tellabis - 
+
+#
+interface Ima-group2/0/0
+ set flow-stat interval 30
+ ima-standard normal

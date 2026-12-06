@@ -1,0 +1,30 @@
+interface Ima-group<SLOT>/0/0
+set flow-stat interval 30
+ima-standard standard-v10 (1)
+#
+interface Ima-group<SLOT>/0/0.100
+description Collegamento alla rete Fastweb - TD <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+pvc 10/154
+service ubr <PCR UP> (2)
+map ip <IP WAN DATA PE> broadcast
+oam loopback up 5 down 5 retry-frequency 5 (3)
+#
+#
+interface Atm<SLOT>/0/0
+ima ima-group <SLOT>/0/0
+frame-format crc4-adm
+#
+interface Atm<SLOT>/0/1
+ima ima-group <SLOT>/0/0
+frame-format crc4-adm
+#
+interface Atm<SLOT>/0/2
+ima ima-group <SLOT>/0/0
+frame-format crc4-adm
+#
+interface Atm<SLOT>/0/3
+ima ima-group <SLOT>/0/0
+frame-format crc4-adm
+#

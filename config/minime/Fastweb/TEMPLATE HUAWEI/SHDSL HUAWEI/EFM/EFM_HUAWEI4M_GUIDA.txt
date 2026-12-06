@@ -1,0 +1,53 @@
+#
+set workmode slot <slot-id> shdsl ptm (1)
+
+#------------------Configurazione SHDSL EFM 4 Mbps------------------------
+#
+# *NOTA OPERATIVA*: è necessario effettuare uno shutdown di # tutte le interfacce Ethernet associate alla linea SHDSL EFM # (<Slot>/0/x) prima di effettuare qualsiasi modifica. (2)
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA2>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA3>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA4>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA1>
+shdsl bind efm 2 (3)
+interface Ethernet<SLOT>/0/<PORTA1>
+undo shutdown (4)
+interface Ethernet<SLOT>/0/<PORTA2>
+undo shutdown (4)
+interface Ethernet<SLOT>/0/<PORTA3>
+undo shutdown (4)
+interface Ethernet<SLOT>/0/<PORTA4>
+undo shutdown (4)
+
+*SHDSL DATI*
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+description Connessione verso FASTWEB
+set flow-stat interval 30
+#
+interface Ethernet<SLOT>/0/<PORTA1>.<VLAN ID DATI> (5)
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI> (5)
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+#
+
+*SHDSL EFM DATI+VOCE*
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+description Connessione verso FASTWEB
+set flow-stat interval 30
+#
+interface Ethernet<SLOT>/0/<PORTA1>.<VLAN ID DATI> (5)
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI> (5)
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+#
+interface Ethernet<SLOT>/0/<PORTA1>.45
+set flow-stat interval 30
+dot1q termination vid 45
+ip address <IP WAN VOCE CPE> <WAN VOCE NETWORK MASK>

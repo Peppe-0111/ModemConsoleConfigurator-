@@ -1,0 +1,15 @@
+top 
+set xdsl0 mode vdsl2_over_pots
+restart-save conf
+
+top
+add interfaces IFC ptm0 ptm0
+set interfaces ptm0 description "Connessione verso FASTWEB"
+add interfaces IFC ptm0 802.1QP 90 ptm_dati 
+set interfaces ptm_dati description "Collegamento Dati BS <VULA | NGA> ID <TD Cli-ente> vs PE <PE HOSTNAME>"
+set interfaces ptm_dati ip address 93.39.59.206/25
+set interfaces ptm_dati ip defaultrouter 93.39.59.128
+set interfaces ptm_dati service-8021q priority 2 
+top
+add ip route 0.0.0.0 0.0.0.0 93.39.59.128 1
+

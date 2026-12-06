@@ -1,0 +1,17 @@
+top
+add shdsl0 PHY 0 pair1-2 efm
+**prima di proseguire con la conf attendere 10 secondi**
+top
+add interfaces IFC ptm1 efm0
+add interfaces IFC ptm1 802.1QP 90 efm0.90
+**prima di proseguire con la conf attendere 5 secondi**
+set interfaces efm0.90 description Interfaccia_Dati
+set interfaces efm0.90 ip address <ip cpe wan>/<class mask>
+set interfaces efm0.90 ip defaultrouter <ip pe o rotta>
+top
+
+system password ADMIN <empty> saetta saetta
+
+
+add ip route default <ip pe o rotta>
+set arp used-local-addr ifc-addr 

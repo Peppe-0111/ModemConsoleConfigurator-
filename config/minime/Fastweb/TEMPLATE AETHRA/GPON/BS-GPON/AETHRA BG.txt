@@ -1,0 +1,16 @@
+top
+add interfaces IFC eth1 eth1
+top
+add interfaces IFC eth1 802.1QP <VLAN DATI> eth1_dati
+set interfaces eth1_dati description WAN Dati Bitstream GPON Open Fiber
+set interfaces eth1_dati ip address <IP/MASK>
+set interfaces eth1_dati ip defaultrouter <IP PE DATI>
+set interfaces eth1_dati service-8021q priority 0
+top
+add interfaces IFC eth1 802.1QP <VLAN VOCE> eth1_voce
+set interfaces eth1_voce description WAN Dati Bitstream GPON
+set interfaces eth1_voce ip address  <IP/MASK>
+set interfaces eth1_voce ip defaultrouter <IP PE VOCE>
+set interfaces eth1_voce service-8021q priority 1
+top
+add ip route default <IP PE DATI>

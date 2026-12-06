@@ -1,0 +1,25 @@
+###################### Fibra/SDH fino a 1 Gigabit/s ##############################
+
+#----------------------- Tramite Media Converter o porta a 100Mbps -----------------------
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>
+description Collegamento <FIBRA/SDH> alla rete Fastweb 
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+combo-port {copper | fiber} (1)
+undo negotiation auto
+duplex fulls
+speed 100
+
+#
+#------------------------------ Tramite portante GigabitEthernet -------------------------------
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>
+description Collegamento <FIBRA/SDH> alla rete Fastweb 
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+combo-port {copper | fiber} (1)
+negotiation auto 
+
+
+(1) solo nel caso di porte dual-purpose

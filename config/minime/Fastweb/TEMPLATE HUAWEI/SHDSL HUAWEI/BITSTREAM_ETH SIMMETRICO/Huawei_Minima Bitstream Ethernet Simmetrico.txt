@@ -1,0 +1,19 @@
+####################### Bitstream Ethernet Simmetrico #############################
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>
+description "Connessione verso FASTWEB"
+set flow-stat interval 30
+negotiation auto
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>.<VLAN ID DATI> (1)
+description Collegamento Dati Bitstream Ethernet Simmetrico 
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+
+(1) <VLAN ID DATI> è la user-vlan richiesta a TIM:
+90 (Dati Internet)
+100 (Dati VPN)

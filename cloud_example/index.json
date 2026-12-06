@@ -1,0 +1,56 @@
+{
+  "name": "Catalogo Configurazioni Minime",
+  "updated_at": "2026-12-02",
+  "configs": [
+    {
+      "id": "huawei-minima-base",
+      "name": "Huawei VRP - Minima Base (CPE/POP/VLAN)",
+      "vendor": "Huawei",
+      "profile_id": "huawei_vrp",
+      "version": "1.1",
+      "description": "Configurazione minima Huawei AR/Switch con VLAN, IP CPE, Mask e rotta verso IP POP.",
+      "url": "huawei_minima_base.cfg",
+      "tags": ["minima", "huawei", "cpe", "pop", "vlan"]
+    },
+    {
+      "id": "aethra-minima-base",
+      "name": "Aethra ATOS - Minima Base (CPE/POP/VLAN)",
+      "vendor": "Aethra",
+      "profile_id": "aethra_atos",
+      "version": "1.1",
+      "description": "Configurazione minima Aethra BG/SV con VLAN, IP CPE/CIDR e rotta verso IP POP.",
+      "url": "aethra_minima_base.cfg",
+      "tags": ["minima", "aethra", "cpe", "pop", "vlan"]
+    },
+    {
+      "id": "cisco-minima-base",
+      "name": "Cisco IOS - Minima Base (CPE/POP/VLAN)",
+      "vendor": "Cisco",
+      "profile_id": "cisco_ios",
+      "version": "1.3",
+      "description": "Configurazione minima Cisco IOS con subinterface dot1Q VLAN, IP CPE, Mask e default route IP POP.",
+      "url": "cisco_minima_base.cfg",
+      "tags": ["minima", "cisco", "cpe", "pop", "vlan"]
+    },
+    {
+      "id": "adb-minima-base",
+      "name": "ADB - Minima Base (CPE/POP/VLAN)",
+      "vendor": "ADB",
+      "profile_id": "adb_router",
+      "version": "1.1",
+      "description": "Configurazione minima ADB con VLAN, IP CPE, Mask e rotta verso IP POP.",
+      "url": "adb_minima_base.cfg",
+      "tags": ["minima", "adb", "cpe", "pop", "vlan"]
+    },
+    {
+      "id": "mikrotik-minima-base",
+      "name": "MikroTik RouterOS - Minima Base (CPE/POP/VLAN)",
+      "vendor": "MikroTik",
+      "profile_id": "mikrotik_routeros",
+      "version": "1.1",
+      "description": "Configurazione minima MikroTik con interfaccia VLAN, IP CPE/CIDR e gateway IP POP.",
+      "url": "mikrotik_minima_base.rsc",
+      "tags": ["minima", "mikrotik", "cpe", "pop", "vlan"]
+    }
+  ]
+}

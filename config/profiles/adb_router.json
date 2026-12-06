@@ -1,0 +1,268 @@
+{
+  "id": "adb_router",
+  "name": "ADB VM B8802 / VV / VX / VSG (SSH + Firmware .sig HTTP)",
+  "vendor": "ADB",
+  "description": "Profilo per modem/router ADB VM B8802 (SSH): configurazione CLI reale (configure / interface / configSave / system) e aggiornamento firmware .sig via SSH + server HTTP locale (firmwareFromHttp).",
+  "connection": {
+    "mode": "ssh",
+    "host": "192.168.1.1",
+    "tcp_port": 22,
+    "username": "admin"
+  },
+  "serial": {
+    "baudrate": 115200,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "xonxoff": false,
+    "rtscts": false,
+    "line_ending": "\r\n",
+    "line_delay_ms": 150
+  },
+  "web_upgrade": {
+    "default_method": "ssh_http",
+    "scheme": "http",
+    "port": 80,
+    "page_path": "/ui/dboard/system/upgrade",
+    "upload_path": "",
+    "file_field": "firmware",
+    "notes": "Su ADB VM B8802 il metodo consigliato è 'Via SSH + Server HTTP Locale (firmwareFromHttp)': l'app espone il file .sig dal PC via LAN e invia il comando direttamente sulla console SSH."
+  },
+  "cli": {
+    "comment_prefixes": ["#", "!"],
+    "pager_prompts": ["--More--", "-- More --"],
+    "pager_continue_key": " ",
+    "auto_wrap_config": true,
+    "enter_privileged": [],
+    "enter_config": ["configure"],
+    "exit_config": ["exit"],
+    "wifi_parent_enter": ["interface"],
+    "wifi_parent_exit": ["exit"],
+    "save_config": ["configSave"],
+    "factory_reset": ["system", "restore defaultSettings"],
+    "reboot_device": ["system", "reboot"],
+    "show_running_config": ["showRunningConfigScript full"],
+    "default_lan_interface": "Bridge1",
+    "lan_interfaces": ["Bridge1", "Bridge IPPhone_100", "Bridge IPPhone_200", "Bridge IPPhone_300", "Bridge2"],
+    "default_port_interface": "Ethernet.Interface1",
+    "port_interfaces": ["Ethernet.Interface1", "Ethernet.Interface2", "Ethernet.Interface3", "Ethernet.Interface4", "Port1", "Port2", "Port3", "Port4"],
+    "default_wifi_interface": "Wi-Fi Radio 1 + 2 | SSID1 + SSID2 (2.4GHz + 5GHz)",
+    "wifi_interfaces": [
+      "Wi-Fi Radio 1 + 2 | SSID1 + SSID2 (2.4GHz + 5GHz)",
+      "Wi-Fi Radio 1 | SSID1 (2.4GHz Principale)",
+      "Wi-Fi Radio 2 | SSID2 (5GHz Principale)",
+      "Wi-Fi Radio 1 | SSID3 (2.4GHz Guest)",
+      "Wi-Fi Radio 2 | SSID4 (5GHz Guest)",
+      "Wi-Fi Radio 1 + 2 | SSID3 + SSID4 (Guest 2.4GHz + 5GHz)"
+    ],
+    "default_wan_interface": "ethWan Interface4",
+    "wan_interfaces": ["ethWan Interface4", "ethWan Interface3", "optical Interface1", "dsl Line1"],
+    "default_usb_path": "/mnt/usb/"
+  },
+  "templates": {
+    "ssh_http_firmware": [
+      "system",
+      "upgrade",
+      "firmwareFromHttp {http_url}"
+    ],
+    "ssh_http_firmware_async": [
+      "system",
+      "upgrade",
+      "firmwareFromHttpAsync {http_url}"
+    ],
+    "ssh_http_config": [
+      "system",
+      "upgrade",
+      "configurationFromHttp {http_url}"
+    ],
+    "usb_list_files": [
+      "system",
+      "upgrade",
+      "fw_upgr_usb_filename ?"
+    ],
+    "usb_update_copy_and_boot": [
+      "system",
+      "upgrade",
+      "fw_upgr_usb_filename {firmware_file}",
+      "exit",
+      "exit"
+    ],
+    "usb_update_direct": [
+      "system",
+      "upgrade",
+      "fw_upgr_usb_filename {firmware_file}",
+      "exit",
+      "exit"
+    ],
+    "usb_reload": [
+      "system",
+      "reboot"
+    ],
+    "usb_config_list": [
+      "system",
+      "upgrade",
+      "?"
+    ],
+    "usb_config_startup": [
+      "configuration load {usb_path}{config_file}",
+      "configSave"
+    ],
+    "usb_config_direct": [
+      "configuration load {usb_path}{config_file}"
+    ],
+    "usb_config_reload": [
+      "system",
+      "reboot"
+    ],
+    "tftp_firmware": [
+      "system",
+      "upgrade",
+      "firmwareFromTftp tftp://{pc_ip}/{filename}"
+    ],
+    "tftp_config": [
+      "configure",
+      "loadConfigScript tftp://{pc_ip}/{filename}"
+    ],
+    "lan_ip_change": [
+      "configure",
+      "bridging",
+      "bridge {interface}",
+      "ip",
+      "ipv4StaticAddr {interface}_IP",
+      "address {ip_address}/{cidr}",
+      "enable",
+      "return",
+      "exit"
+    ],
+    "lan_dhcp_pool": [
+      "configure",
+      "bridging",
+      "bridge {interface}",
+      "ip",
+      "dhcpv4Server",
+      "pool First\\ Pool",
+      "minAddress {dhcp_exclude_start}",
+      "maxAddress {dhcp_exclude_end}",
+      "dnsServers {dns_server}",
+      "enable",
+      "return",
+      "exit"
+    ],
+    "lan_vlan_add": [
+      "configure",
+      "bridging",
+      "add bridge Bridge_{vlan_name}",
+      "bridge Bridge_{vlan_name}",
+      "std 802.1Q",
+      "enable",
+      "ip Bridge_{vlan_name}_IP",
+      "add ipv4StaticAddr {ip_address}/{cidr} Bridge_{vlan_name}_IP",
+      "ipv4StaticAddr Bridge_{vlan_name}_IP",
+      "address {ip_address}/{cidr}",
+      "enable",
+      "return",
+      "exit"
+    ],
+    "lan_vlan_dhcp": [
+      "configure",
+      "bridging",
+      "bridge Bridge_{vlan_name}",
+      "ip",
+      "dhcpv4Server",
+      "pool pool_vlan{vlan_id}",
+      "minAddress {dhcp_start}",
+      "maxAddress {dhcp_end}",
+      "dnsServers {dns_server}",
+      "enable",
+      "return",
+      "exit"
+    ],
+    "lan_vlan_port_assign": [
+      "configure",
+      "bridging",
+      "bridge Bridge_{vlan_name}",
+      "add port {port_iface} PORT_{vlan_id}_{port_suffix}",
+      "port PORT_{vlan_id}_{port_suffix}",
+      "vlanID new {vlan_id}",
+      "untagged enable",
+      "enable",
+      "return",
+      "exit"
+    ],
+    "port_forward": [
+      "configure",
+      "nat",
+      "add portmapping PF_{protocol_upper}_{external_port}",
+      "portmapping PF_{protocol_upper}_{external_port}",
+      "description \"{description}\"",
+      "protocol {protocol_upper}",
+      "externalPort {external_port}",
+      "internalPort {internal_port}",
+      "host new {internal_ip}",
+      "allInterfaces enable",
+      "enable",
+      "return",
+      "exit"
+    ],
+    "port_access": [
+      "configure",
+      "bridging",
+      "bridge Bridge1",
+      "add port {interface} PORT_V{access_vlan}_{port_suffix}",
+      "port PORT_V{access_vlan}_{port_suffix}",
+      "vlanID new {access_vlan}",
+      "untagged enable",
+      "{admin_state_cmd}",
+      "return",
+      "exit"
+    ],
+    "port_trunk": [
+      "configure",
+      "bridging",
+      "bridge Bridge1",
+      "add port {interface} TRUNK_{port_suffix}",
+      "port TRUNK_{port_suffix}",
+      "vlanID new {native_vlan}",
+      "untagged disable",
+      "{admin_state_cmd}",
+      "return",
+      "exit"
+    ],
+    "wifi_add": [
+      "wifi \"{adb_wifi_radio}\"",
+      "ssid {adb_ssid_slot}",
+      "{wifi_state_cmd}",
+      "ssidName {ssid_cli}",
+      "ssidBcast enable",
+      "security",
+      "mode WPA2-Personal",
+      "encryptionMode AES",
+      "keyPassphrase {password_cli}",
+      "saePassphrase {password_cli}",
+      "exit",
+      "exit",
+      "exit"
+    ],
+    "wifi_modify": [
+      "wifi \"{adb_wifi_radio}\"",
+      "ssid {adb_ssid_slot}",
+      "{wifi_state_cmd}",
+      "ssidName {ssid_cli}",
+      "security",
+      "mode WPA2-Personal",
+      "encryptionMode AES",
+      "keyPassphrase {password_cli}",
+      "saePassphrase {password_cli}",
+      "exit",
+      "exit",
+      "exit"
+    ]
+  },
+  "helpers": {
+    "voice_vlan_format": "",
+    "admin_up": "enable",
+    "admin_down": "disable",
+    "wifi_enable": "enable",
+    "wifi_disable": "disable"
+  }
+}

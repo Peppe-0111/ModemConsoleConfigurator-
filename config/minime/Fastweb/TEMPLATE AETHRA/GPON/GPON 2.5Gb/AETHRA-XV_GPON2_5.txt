@@ -1,0 +1,21 @@
+top
+set ethX link-mode 2500-full
+top
+restart save-conf
+top
+add interfaces IFC ethX ethX
+top
+add interfaces IFC ethX 802.1QP 90 ethX_dati
+set interfaces ethX_dati description WAN Dati
+set interfaces ethX_dati ip address <ip/mask>
+set interfaces ethX_dati ip defaultrouter <ip pop>
+top
+add ip route default <ip pop>
+top
+system password ADMIN <empty> saetta saetta **per small
+top
+system password ADMIN <empty> entity entity**per exe
+
+
+
+nb. in caso di ping ko verificare sempre che non sia presente il comando "set interfaces ethX_dati off"

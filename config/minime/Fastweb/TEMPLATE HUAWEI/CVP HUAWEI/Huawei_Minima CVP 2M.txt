@@ -1,0 +1,17 @@
+########################### CVP 2M ##################################
+#
+interface Serial <SLOT>/0/0
+undo ip address
+link-protocol fr ietf 
+yes
+fr lmi type ansi
+set flow-stat interval 30
+virtualbaudrate 2048000 
+invert receive-clock 
+#
+interface Serial<SLOT>/0/0.100 p2p
+fr dlci 100
+description Collegamento alla rete Fastweb
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+#

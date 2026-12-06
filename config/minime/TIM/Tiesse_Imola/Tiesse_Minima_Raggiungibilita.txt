@@ -1,0 +1,19 @@
+CONFIGURAZIONE RAGGIUNGIBILITA'
+
+set vlan add vid 835 interface vdsl0 protocol 802.1q
+set vlan vdsl0.835 ipaddr [WAN_A-PTP-CE] netmask 255.255.255.254
+
+
+
+set user recovery_user password recovery_password
+set route net 0.0.0.0 netmask 0.0.0.0 gw [WAN_A-PTP-PE]
+
+
+TEST PRIMA DE CONTATTO
+
+ping -I [WAN_A-PTP-CE] [WAN_A-PTP-PE]
+
+
+dove 
+[WAN_A-PTP-CE] = IP INTERFACCA GEOGRAFICA CPE
+[WAN_A-PTP-PE] = IP INTERFACCA GEOGRAFICA POP

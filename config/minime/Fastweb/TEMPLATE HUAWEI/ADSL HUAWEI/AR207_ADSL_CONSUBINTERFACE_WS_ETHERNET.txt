@@ -1,0 +1,25 @@
+interface Virtual-Ethernet0/0/100
+ip address 10.0.177.25 255.255.255.0
+statistic enable inbound
+statistic enable outbound
+#
+interface ATM 0/0/0.100 p2p
+statistic enable inbound
+statistic enable outbound
+pvc 8/35
+service ubr 1024
+map bridge Virtual-Ethernet0/0/100
+encapsulation aal5snap
+#
+aaa
+local-user original password cipher entity privilege level 15
+local-user original ftp-directory flash:
+local-user original service-type ftp telnet terminal ssh
+#
+user-interface maximum-vty 15
+user-interface vty0 14
+idle-timeout 5 0
+authentication-mode aaa
+user privilege level 15
+protocol inbound telnet
+#

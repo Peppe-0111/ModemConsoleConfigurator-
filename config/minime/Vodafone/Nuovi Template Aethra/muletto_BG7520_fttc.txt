@@ -1,0 +1,32 @@
+Btop
+top
+set system name muletto
+set system scroll-line 0
+add aaa RAC-ACCOUNT backup ato atopasswd ADMIN any
+add aaa PROFILE LOCAL
+set aaa local account-group backup
+set system aaa-profile LOCAL
+set system privilege-map privilege-level-5 privilege5
+privilege system add privilege5 USER
+privilege system COMMAND privilege5 ENABLE conf
+add interfaces IFC ptm0 802.1QP 1035 vcc1
+set interfaces vcc1 ip address 1.55.19.151
+set interfaces vcc1 ip defaultrouter 1.55.16.1
+add interfaces IFC ptm0 802.1QP <1036/1037> vcc2
+set interfaces vcc2 ip address 93.145.165.101
+set interfaces vcc2 ip defaultrouter 93.145.165.1
+add interfaces IFC eth0 802.1QP 30 vlan30
+set interfaces vlan30 ip address 192.168.1.1/24
+add eth0 VLAN 30 1,2,3,4
+set eth0 port1 default-vid 30
+set eth0 port2 default-vid 30
+set eth0 port3 default-vid 30
+set eth0 port4 default-vid 30
+add ip route 0.0.0.0 0.0.0.0 1.55.16.1
+add classifier-map 111 1 deny tcp any router anyport equ telnet 
+add classifier-map 111 2 deny tcp any router anyport equ 22 
+add classifier-map 111 3 deny udp any router anyport range 5060 5061 
+add classifier-map 111 4 deny tcp any router anyport range 5060 5061 
+add classifier-map 111 5 deny udp any router anyport equ dns
+add classifier-map 111 6 permit anyprot any any
+add firewall PACKET-FILTER 111 IFC vcc2 IN

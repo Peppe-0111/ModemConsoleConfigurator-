@@ -1,0 +1,67 @@
+hostname muletto
+ip domain-name ims.vodafone.it
+crypto key generate rsa
+
+aaa new-model
+aaa authentication login default group tacacs+ local
+aaa authentication enable default group tacacs+ enable
+aaa authorization exec default group tacacs+ local
+aaa authorization commands 1 default group tacacs+ local
+aaa authorization commands 15 default group tacacs+ local
+aaa authorization commands 10 default group tacacs+ local
+aaa accounting exec default start-stop group tacacs+
+aaa accounting commands 1 default start-stop group tacacs+
+aaa accounting commands 15 default start-stop group acacs+
+aaa session-id common
+username si privilege 10 password 7 sipasswd
+username ato privilege 15 password  atopasswd
+interface GigabitEthernet0/0/0
+    description *** WAN CLIENTE ***
+    no ip address
+    no ip redirects
+    no ip proxy-arp
+    load-interval 30
+    duplex full
+    speed 100
+    no mop enabled
+interface GigabitEthernet0/0/0.1035
+    description *** WAN CLIENTE VOCE ***
+    encapsulation dot1Q 1035
+    ip address 93.148.244.164 255.255.255.128
+    arp timeout 1200
+    ip virtual-reassembly
+    ip nat outside
+interface GigabitEthernet0/0/0.1036
+    description ** Circuito WAN DATI **
+    arp timeout 1200
+    encapsulation dot1Q 1036
+    ip address 1.246.234.140 255.255.248.0
+    ip virtual-reassembly
+
+ip route 0.0.0.0 0.0.0.0 1.246.234.1
+ip route 0.0.0.0 0.0.0.0 93.148.244.164
+access-list 98 permit 91.80.33.11
+access-list 98 permit 91.80.34.11
+access-list 98 permit 91.80.33.12
+access-list 98 permit 91.80.34.12
+access-list 98 permit 91.80.33.13
+access-list 98 permit 91.80.34.13
+access-list 98 permit 91.80.33.14
+access-list 98 permit 91.80.34.14
+access-list 98 permit 91.80.33.28
+access-list 98 permit 91.80.34.30
+access-list 98 permit 91.80.33.29
+access-list 98 permit 91.80.34.31
+access-list 98 permit 91.80.33.30
+access-list 98 permit 91.80.34.28
+access-list 98 permit 91.80.33.31
+access-list 98 permit 91.80.34.29
+access-list 98 permit 91.80.39.72
+access-list 98 permit 91.80.39.73
+access-list 98 permit 91.80.3
+    privilege level 15
+    transport input ssh
+    exec-timeout 5 0
+    login local
+    access-class 98 in
+

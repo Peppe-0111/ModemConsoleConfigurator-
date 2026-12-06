@@ -1,0 +1,35 @@
+!#################### SHDSL 2Mbit ##################!
+
+top
+add shdsl0 PHY 0 pair1 efm (1)
+
+**prima di proseguire con la conf attendere 10 secondi**
+
+!#################### SHDSL 4Mbit ##################!
+top
+add shdsl0 PHY 0 pair1-2 efm (2)
+
+**prima di proseguire con la conf attendere 10 secondi**
+
+1 Comando da utilizzare per confi-gurare linterfaccia fisica SHDSL EFM a usare una coppia di fili (singolo cavo rj11).
+2 Comando da utilizzare per confi-gurare linterfaccia fisica SHDSL EFM a usare entrambe le coppie (doppio cavo rj11).
+
+
+!#################### conf comune ##################!
+top
+add interfaces IFC ptm1 efm0
+add interfaces IFC ptm1 802.1QP <VLAN ID DATI> efm0. <VLAN ID DATI> (1)
+top
+set interfaces efm0. <VLAN ID DATI> description WAN Dati 
+set interfaces efm0. <VLAN ID DATI> ip address <IP WAN DATI CPE>/<PREFIX LENGTH>
+set interfaces efm0. <VLAN ID DATI> ip defaultrouter <IP DATI PE>
+top 
+add ip route default <IP DATI PE>
+
+
+(1) il valore di <VLAN ID DATI> è variabile in funzione del servizio (VPN o INTERNET):
+VPN: 100
+INTERNET: 90
+
+
+In CASO DI XV800 si usa PTM0 e non PTM1

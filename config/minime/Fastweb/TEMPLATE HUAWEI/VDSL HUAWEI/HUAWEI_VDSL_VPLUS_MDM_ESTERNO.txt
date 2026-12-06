@@ -1,0 +1,16 @@
+interface GigabitEthernet 0/0 
+description Collegamento Vplus
+set flow-stat interval 30 
+undo negotiation auto 
+duplex full 
+speed 1000 
+# 
+interface GigabitEthernet 0/0.90
+description Collegamento Dati alla rete Fastweb 
+set flow-stat interval 30 
+dot1q termination vid 
+ip address <ip cpe> <net mask>
+statistic enable inbound 
+statistic enable outbound
+
+ip route-static 0.0.0.0 0.0.0.0 <ip pe>

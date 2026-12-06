@@ -1,0 +1,38 @@
+add aaa PROFILE LOCAL 
+add aaa RAC-ACCOUNT backup ato atopasswd ADMIN any 
+set system name muletto
+set system scroll-line 0
+set aaa local account-group backup
+set system aaa-profile LOCAL 
+set dpa on
+set dpa cores 1 
+add eth0 VLAN 30 1,2,3,4,5,6,7,8 
+set eth0 port1 default-vid 30
+set eth0 port2 default-vid 30
+set eth0 port3 default-vid 30
+set wlan0 RF-mode b-g-n
+set wlan0 ssid ATOS-NT:wlan0
+set wlan0 nick ATOS-NT:wlan0-NICK
+set wlan1 RF-mode ac-an
+set wlan1 ssid ATOS-NT:wlan1
+set wlan1 nick ATOS-NT:wlan1-NICK
+set wlan1 chan-width 80
+add interfaces IFC eth1 802.1QP 1035 vcc1 
+add interfaces IFC eth1 802.1QP 1036 vcc2 
+add interfaces IFC eth0 802.1QP 30 vlan30 
+set interfaces eth1 mean-rate-window 60
+set interfaces vcc1 ip address 1.30.48.13/20
+set interfaces vcc1 ip defaultrouter 1.30.48.1
+set interfaces vcc2 ip address 31.156.18.243/25
+set interfaces vcc2 ip defaultrouter 31.156.18.129
+set interfaces vlan30 ip address 192.168.1.1/24
+set dhcpserver on
+set dhcpserver check-exists-host on
+add ip route 0.0.0.0 0.0.0.0 31.156.18.129 1 
+add ip route 91.80.33.0 255.255.255.128 1.30.48.1 1 
+add ip route 91.80.34.0 255.255.255.128 1.30.48.1 1 
+add ip route 91.80.37.0 255.255.255.128 1.30.48.1 1 
+add napt IFC vcc2 
+add napt vcc2 ALIAS 192.168.1.0 1.156.18.243 
+set napt vcc2 on
+Command executed

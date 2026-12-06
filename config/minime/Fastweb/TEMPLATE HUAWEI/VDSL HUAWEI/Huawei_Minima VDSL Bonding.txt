@@ -1,0 +1,21 @@
+#################### VDSL Bonding con modem esterno ################################
+interface GigabitEthernet <SLOT/adaptor/PORTA>
+description Collegamento VDSL vs PE <PE HOSTNAME>
+set flow-stat interval 30
+undo negotiation auto
+duplex full
+speed 100
+#
+interface GigabitEthernet <SLOT/adaptor/PORTA>.<VLAN ID DATI> (1)
+description Collegamento Dati alla rete Fastweb
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+
+
+(1) Il valore di <VLAN ID DATI> è variabile in funzione del servizio:
+VPN: 100
+INTERNET: 90

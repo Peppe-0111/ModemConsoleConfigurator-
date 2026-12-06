@@ -1,0 +1,11 @@
+top
+add interfaces IFC ptm0 
+add interfaces IFC ptm0 802.1QP <VLAN> ptm_dati
+set interfaces ptm_dati ip address <IP CPE>/<NET MASK>
+set interfaces ptm_dati ip defaultrouter <IP PE>
+set interfaces ptm_dati service-8021q priority 2
+set system timesync local-ip-address <IP CPE>
+
+top
+
+system password ADMIN <empty> saetta saetta

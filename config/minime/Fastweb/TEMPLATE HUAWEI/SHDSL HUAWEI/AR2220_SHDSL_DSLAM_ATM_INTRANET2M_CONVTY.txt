@@ -1,0 +1,36 @@
+set workmode slot 1 shdsl atm
+interface ATM1/0/1
+shutdown
+interface ATM1/0/2
+shutdown
+interface ATM1/0/3
+shutdown
+interface ATM 1/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+shutdown
+#ASPETTA 10 SECONDI PRIMA DEI PROSSIMI COMANDI#
+shdsl annex b
+shdsl line-probing enable
+shdsl capability g-shdsl
+shdsl compatibility pmms long vendor normal filter normal 
+shdsl rate auto
+undo shutdown
+interface ATM1/0/0.100 p2p
+mtu 1500
+set flow-stat interval 30
+ip address 172.16.0.146 255.255.255.252
+pvc 8/36
+service ubr 2048
+encapsulation aal5snap
+map ip 172.16.0.145 broadcast
+aaa
+local-user original password cipher entity privilege level 15
+local-user original ftp-directory flash:
+local-user original service-type ftp telnet terminal ssh
+user-interface maximum-vty 15
+user-interface vty0 14
+idle-timeout 5 0
+authentication-mode aaa
+user privilege level 15
+protocol inbound telnet

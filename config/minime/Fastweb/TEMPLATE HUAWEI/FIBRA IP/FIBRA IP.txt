@@ -1,0 +1,43 @@
+HUAWEI AR6280
+
+nb. all'accesso tale router è privo di account admin, creare quindi l'account inserendo user admin e password Admin@huawei
+effettuare l'accesso con tale utente e stoppare subito l'autoconfig.
+
+Al seguito la conf:
+
+sys
+interface xGigabit 0/0/10
+undo negotiation auto
+!
+interface xGigabit 0/0/10.TAG
+description **Collegamento_rete_Fastweb – MGMT**
+dot1q termination vid TAG
+ip address IP_CPE NET_MASK
+!
+ip route-default 0.0.0.0 0.0.0.0 IP_PE
+!
+aaa 
+ authentication-scheme default
+ authorization-scheme default
+ accounting-scheme default
+ domain default 
+ domain default_admin 
+ local-user admin password simple admin
+ local-user admin service-type http
+ local-user original password cipher ready7GO! privilege level 15
+ local-user original privilege level 15
+ local-user original ftp-directory flash: 
+ local-user original service-type ftp telnet terminal ssh
+ local-aaa-user password policy administrator
+ #
+user-interface vty 0 4
+ authentication-mode aaa
+#
+user-interface maximum-vty 15
+user-interface vty 0 14
+ idle-timeout 5 0
+ authentication-mode aaa
+protocol inbound telnet
+telnet server permit interface all
+telnet server enable
+

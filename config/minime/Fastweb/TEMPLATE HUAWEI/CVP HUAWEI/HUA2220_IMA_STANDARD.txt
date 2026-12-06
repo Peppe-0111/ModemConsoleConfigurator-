@@ -1,0 +1,67 @@
+, aggiungere rggiungibilita'
+
+#
+interface Ima-group2/0/0
+ set flow-stat interval 30
+ ima-standard standard-v10
+#
+interface Ima-group2/0/0.100
+ description Collegamento alla rete Fastweb - TD 122319/84 vs BRAS pd-mestre-ar006
+ set flow-stat interval 30
+ ip address 83.103.28.48 255.255.255.128
+ pvc 10/154
+  service ubr 4096
+  map ip 83.103.28.1 broadcast
+  oam loopback up 5 down 5 retry-frequency 5
+#
+#
+ip route-static 0.0.0.0 0.0.0.0 83.103.28.1 preference 1
+#
+#
+interface Atm2/0/0
+ima ima-group 2/0/0
+frame-format crc4-adm
+#
+interface Atm2/0/1
+ima ima-group 2/0/0
+frame-format crc4-adm
+#
+#
+interface Atm2/0/2
+ima ima-group 2/0/0
+frame-format crc4-adm
+#
+interface Atm2/0/3
+ima ima-group 2/0/0
+frame-format crc4-adm
+#
+super password level 15 cipher attenzione
+
+aaa
+ authentication-scheme default 
+ authentication-scheme radius
+  authentication-mode radius local
+ authorization-scheme default 
+ accounting-scheme default
+ accounting-scheme radius 
+  accounting-mode radius
+  accounting start-fail online 
+ domain default 
+ domain default_admin 
+  authentication-scheme radius
+  accounting-scheme radius
+  radius-server radius_template
+ local-user original password cipher entity privilege level 15
+ local-user original ftp-directory flash:
+ local-user original service-type ftp telnet terminal ssh
+
+user-interface maximum-vty 15
+user-interface con 0
+ authentication-mode aaa
+ idle-timeout 5 0 
+user-interface vty 0 14
+ idle-timeout 5 0
+ authentication-mode aaa
+ acl 2023 inbound
+ protocol inbound telnet
+ undo user privilege level

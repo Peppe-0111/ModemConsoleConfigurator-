@@ -1,0 +1,129 @@
+{
+  "id": "generic_cli",
+  "name": "Generico / Personalizzabile (Modem & Router CLI)",
+  "vendor": "Generico",
+  "description": "Profilo base personalizzabile per modem/router generici (Zyxel, TP-Link, Juniper, HP/Aruba, ecc.). Duplica e adatta i comandi dalla tab Profili.",
+  "serial": {
+    "baudrate": 115200,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "xonxoff": false,
+    "rtscts": false,
+    "line_ending": "\r\n",
+    "line_delay_ms": 150
+  },
+  "cli": {
+    "comment_prefixes": ["#", "!"],
+    "pager_prompts": ["--More--", "-- More --"],
+    "pager_continue_key": " ",
+    "enter_privileged": [],
+    "enter_config": ["configure"],
+    "exit_config": ["exit"],
+    "save_config": ["save"],
+    "factory_reset": ["factory-reset", "y"],
+    "reboot_device": ["reboot", "y"],
+    "show_running_config": ["show running-config"],
+    "default_lan_interface": "lan1",
+    "default_port_interface": "eth1",
+    "default_wifi_interface": "wlan0",
+    "default_usb_path": "usb0:"
+  },
+  "templates": {
+    "usb_list_files": [
+      "dir {usb_path}"
+    ],
+    "usb_update_copy_and_boot": [
+      "firmware upgrade {usb_path}{firmware_file}"
+    ],
+    "usb_update_direct": [
+      "firmware upgrade {usb_path}{firmware_file}"
+    ],
+    "usb_reload": [
+      "reboot"
+    ],
+    "usb_config_list": [
+      "dir {usb_path}"
+    ],
+    "usb_config_startup": [
+      "copy {usb_path}{config_file} startup-config"
+    ],
+    "usb_config_direct": [
+      "copy {usb_path}{config_file} running-config"
+    ],
+    "usb_config_reload": [
+      "reboot"
+    ],
+    "lan_ip_change": [
+      "configure",
+      "interface {interface}",
+      "ip address {ip_address} {subnet_mask}",
+      "exit",
+      "save"
+    ],
+    "lan_dhcp_pool": [
+      "configure",
+      "dhcp server {dhcp_pool_name} range {dhcp_exclude_start} {dhcp_exclude_end} gateway {ip_address} dns {dns_server}",
+      "exit"
+    ],
+    "lan_vlan_add": [
+      "configure",
+      "vlan {vlan_id} name {vlan_name}",
+      "interface vlan {vlan_id} ip address {ip_address} {subnet_mask}",
+      "exit"
+    ],
+    "lan_vlan_dhcp": [
+      "configure",
+      "dhcp server pool_vlan{vlan_id} range {dhcp_start} {dhcp_end} gateway {ip_address} dns {dns_server}",
+      "exit"
+    ],
+    "lan_vlan_port_assign": [
+      "configure",
+      "interface {port_iface} switchport mode access vlan {vlan_id}",
+      "exit"
+    ],
+    "port_forward": [
+      "configure",
+      "nat forward {protocol} {external_port} to {internal_ip}:{internal_port}",
+      "exit"
+    ],
+    "port_access": [
+      "configure",
+      "interface {interface}",
+      "description {description}",
+      "switchport mode access",
+      "switchport access vlan {access_vlan}",
+      "{admin_state_cmd}",
+      "exit"
+    ],
+    "port_trunk": [
+      "configure",
+      "interface {interface}",
+      "description {description}",
+      "switchport mode trunk",
+      "switchport trunk native vlan {native_vlan}",
+      "switchport trunk allowed vlan {allowed_vlans}",
+      "{admin_state_cmd}",
+      "exit"
+    ],
+    "wifi_add": [
+      "configure",
+      "wlan {radio_interface} ssid {ssid} security wpa2 password {password} vlan {vlan_id}",
+      "wlan {radio_interface} {wifi_state_cmd}",
+      "exit"
+    ],
+    "wifi_modify": [
+      "configure",
+      "wlan {radio_interface} ssid {ssid} password {password} vlan {vlan_id}",
+      "wlan {radio_interface} {wifi_state_cmd}",
+      "exit"
+    ]
+  },
+  "helpers": {
+    "voice_vlan_format": "",
+    "admin_up": "no shutdown",
+    "admin_down": "shutdown",
+    "wifi_enable": "enable",
+    "wifi_disable": "disable"
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "id": "aethra_atos",
+  "name": "Aethra (BG85xx / SV6044 / XV94xx / XG9520 - ATOS-NT)",
+  "vendor": "Aethra",
+  "description": "Profilo reale ATOS-NT per router Aethra (BG8542, BG8544, SV6044, XV8800, XV9422, XG9520) via porta console (115200 baud).",
+  "serial": {
+    "baudrate": 115200,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "xonxoff": false,
+    "rtscts": false,
+    "line_ending": "\r\n",
+    "line_delay_ms": 140
+  },
+  "cli": {
+    "comment_prefixes": ["!", "#"],
+    "pager_prompts": ["--More--", "-- More --"],
+    "pager_continue_key": " ",
+    "enter_privileged": [],
+    "enter_config": ["top"],
+    "exit_config": ["top"],
+    "save_config": ["save"],
+    "factory_reset": ["top", "restart restore-default-conf"],
+    "reboot_device": ["top", "restart"],
+    "show_running_config": ["set system scroll-line 0", "show config"],
+    "default_lan_interface": "lan_dati",
+    "lan_interfaces": ["lan_dati", "lan_voce", "vlan30", "eth0", "bridge0"],
+    "default_port_interface": "eth0-3",
+    "port_interfaces": ["eth0-1", "eth0-2", "eth0-3", "eth0-4", "eth1", "eth3", "eth4", "eth5"],
+    "default_wifi_interface": "wlan0",
+    "wifi_interfaces": ["wlan0", "wlan1"],
+    "default_wan_interface": "vcc2",
+    "wan_interfaces": ["vcc2", "vcc1", "eth1_dati", "eth3_dati", "eth4_dati", "eth0-4_dati", "ptm_dati"],
+    "default_usb_path": "f:",
+    "default_tftp_lan_interface": "eth0"
+  },
+  "templates": {
+    "usb_list_files": [
+      "top",
+      "show storage",
+      "dir {usb_path}"
+    ],
+    "usb_update_copy_and_boot": [
+      "top",
+      "download from-disk {usb_path}{firmware_file} package"
+    ],
+    "usb_update_direct": [
+      "top",
+      "download from-disk {usb_path}{firmware_file} package"
+    ],
+    "usb_reload": [
+      "restart no-save-conf"
+    ],
+    "usb_config_list": [
+      "top",
+      "show storage",
+      "dir {usb_path}"
+    ],
+    "usb_config_startup": [
+      "top",
+      "download from-disk {usb_path}{config_file} userconf"
+    ],
+    "usb_config_direct": [
+      "top",
+      "download from-disk {usb_path}{config_file} defaultconf"
+    ],
+    "usb_config_reload": [
+      "restart no-save-conf"
+    ],
+    "usb_config_reload_direct": [
+      "restart restore-default-conf"
+    ],
+    "tftp_firmware": [
+      "top",
+      "download tftp {filename} {pc_ip} package"
+    ],
+    "tftp_config": [
+      "top",
+      "download tftp {filename} {pc_ip} userconf"
+    ],
+    "tftp_setup_lan": [
+      "top",
+      "set interfaces {tftp_lan_iface} ip address {router_ip}/{cidr}"
+    ],
+    "tftp_setup_lan_dhcp": [
+      "top",
+      "set interfaces {tftp_lan_iface} ip address {router_ip}/{cidr}",
+      "add dhcpserver IFC {tftp_lan_iface}",
+      "set dhcpserver on",
+      "set dhcpserver {tftp_lan_iface} startaddress {dhcp_start}",
+      "set dhcpserver {tftp_lan_iface} endaddress {dhcp_end}",
+      "set dhcpserver {tftp_lan_iface} netmask {subnet_mask}",
+      "set dhcpserver {tftp_lan_iface} defaultrouter {router_ip}"
+    ],
+    "xmodem_prepare_firmware": [],
+    "xmodem_prepare_config": [],
+    "lan_ip_change": [
+      "top",
+      "set interfaces {interface} ip address {ip_address}/{cidr}"
+    ],
+    "lan_dhcp_pool": [
+      "top",
+      "add dhcpserver IFC {interface}",
+      "set dhcpserver on",
+      "set dhcpserver {interface} startaddress {dhcp_exclude_start}",
+      "set dhcpserver {interface} endaddress {dhcp_exclude_end}",
+      "set dhcpserver {interface} netmask {subnet_mask}",
+      "set dhcpserver {interface} defaultrouter {ip_address}",
+      "set dhcpserver {interface} dns1 {dns_server}"
+    ],
+    "lan_nat_update": [
+      "top",
+      "add classifier-map NAT_DATI 10 permit anyprot {network_address} {wildcard_mask} any"
+    ],
+    "lan_vlan_add": [
+      "top",
+      "add bridges BRIDGE {bridge_id}",
+      "set bridges bridge{bridge_id} on",
+      "add interfaces IFC bridge{bridge_id} {vlan_iface_name}",
+      "set interfaces {vlan_iface_name} description \"*** {vlan_name} (VLAN {vlan_id}) ***\"",
+      "set interfaces {vlan_iface_name} ip address {ip_address}/{cidr}"
+    ],
+    "lan_vlan_dhcp": [
+      "add dhcpserver IFC {vlan_iface_name}",
+      "set dhcpserver on",
+      "set dhcpserver {vlan_iface_name} startaddress {dhcp_start}",
+      "set dhcpserver {vlan_iface_name} endaddress {dhcp_end}",
+      "set dhcpserver {vlan_iface_name} netmask {subnet_mask}",
+      "set dhcpserver {vlan_iface_name} defaultrouter {ip_address}",
+      "set dhcpserver {vlan_iface_name} dns1 {dns_server}"
+    ],
+    "lan_vlan_nat": [
+      "add classifier-map NAT_DATI {nat_rule_id} permit anyprot {network_address} {wildcard_mask} any"
+    ],
+    "lan_vlan_port_assign": [
+      "set {port_iface} switchport on",
+      "set {port_iface} native-vid {vlan_id}",
+      "add interfaces IFC {port_iface} 802.1QP {vlan_id} port_v{vlan_id}_{port_suffix}",
+      "add bridges bridge{bridge_id} IFC port_v{vlan_id}_{port_suffix}"
+    ],
+    "port_access": [
+      "top",
+      "set {interface} switchport on",
+      "set {interface} native-vid {access_vlan}",
+      "add interfaces IFC {interface} 802.1QP {access_vlan} port_v{access_vlan}_{port_suffix}",
+      "set interfaces {interface} description \"{description}\""
+    ],
+    "port_trunk": [
+      "top",
+      "set {interface} switchport on",
+      "set {interface} native-vid {native_vlan}",
+      "set interfaces {interface} description \"{description}\""
+    ],
+    "port_trunk_vlan_line": [
+      "add interfaces IFC {interface} 802.1QP {vid} port_v{vid}_{port_suffix}"
+    ],
+    "wifi_add": [
+      "top",
+      "set {radio_interface} {wifi_state_cmd}",
+      "set {radio_interface} RF-mode {aethra_rf_mode}",
+      "set {radio_interface} ssid {ssid}",
+      "set {radio_interface} security mode wpa-psk",
+      "set {radio_interface} security wpa version wpa2",
+      "set {radio_interface} security wpa key-value {password}",
+      "add interfaces IFC {radio_interface} {radio_interface}",
+      "add bridges bridge0 IFC {radio_interface}"
+    ],
+    "wifi_modify": [
+      "top",
+      "set {radio_interface} {wifi_state_cmd}",
+      "set {radio_interface} ssid {ssid}",
+      "set {radio_interface} security mode wpa-psk",
+      "set {radio_interface} security wpa version wpa2",
+      "set {radio_interface} security wpa key-value {password}"
+    ],
+    "port_forward": [
+      "top",
+      "add napt {wan_interface} PROXY-INOUT {external_port} {internal_ip} {internal_port} {protocol}"
+    ]
+  },
+  "helpers": {
+    "voice_vlan_format": "",
+    "admin_up": "on",
+    "admin_down": "off",
+    "wifi_enable": "on",
+    "wifi_disable": "off"
+  }
+}

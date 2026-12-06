@@ -1,0 +1,17 @@
+top
+set system name <hostname>
+del shdsl0 PHY shdsl0.0
+add shdsl0 PHY 0 pair1 atm
+set shdsl0 shdsl0.0 force-shdsl on
+set shdsl0 shdsl0.0 margin 0
+top
+add atm vcc 0
+set atm vcc0 traffic-type UBR 2048
+set atm vcc0 vpi 8
+set atm vcc0 vci 36
+add interfaces IFC vcc0 802.3 vcc0
+set interfaces vcc0 ip address <ip route/mask>
+set interfaces vcc0 ip remote-address <ip pe>
+add napt ifc vcc0
+set napt vcc0 on
+add ip route 0.0.0.0 0.0.0.0 <ip pe>

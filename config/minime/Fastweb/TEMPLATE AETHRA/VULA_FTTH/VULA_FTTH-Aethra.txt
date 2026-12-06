@@ -1,0 +1,23 @@
+
+top
+add interfaces IFC eth1 eth1
+set eth1 media-mode cat5
+set eth1 link-mode auto
+
+add interfaces IFC eth1 802.1QP <VLAN ID DATI> eth1_dati
+set interfaces eth1_dati description WAN Dati Bitstream Semi-VULA FTTH
+set interfaces eth1_dati ip address <ip/mask>
+set interfaces eth1_dati ip defaultrouter <ip pe>
+set interfaces eth1_dati service-8021q priority 2
+top
+add system privilege-map MAP_IFC eth1_dati admin
+top
+set dpa engine hw-sw
+set dpa direction downstream
+set dpa on
+top
+add ip route default <ip pop>
+top
+system password ADMIN <empty> entity entity
+
+

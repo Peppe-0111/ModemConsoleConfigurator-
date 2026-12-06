@@ -1,0 +1,21 @@
+######################### VDSL Single-line ##################################
+#
+interface Ethernet<SLOT/adaptor/PORTA> 
+description Collegamento VDSL 
+set flow-stat interval 30
+shutdown 
+undo vdsl bind 
+undo shutdown 
+#
+interface Ethernet<SLOT/adaptor/PORTA>.<VLAN ID DATI> 
+description Collegamento Dati alla rete Fastweb
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+
+(3) Il valore di <VLAN ID DATI> è variabile in funzione del servizio:
+VPN: 100
+INTERNET: 90

@@ -1,0 +1,32 @@
+!#################### SHDSL 2Mbit ##################!
+top
+add shdsl0 PHY 0 pair1 efm (1)
+
+!#################### SHDSL 4Mbit ##################!
+top
+add shdsl0 PHY 0 pair1-2 efm (2)
+
+top
+add interfaces IFC ptm1 efm0
+add interfaces IFC ptm1 802.1QP 90 efm0.90
+set interfaces efm0.90 description Interfaccia_Dati
+set interfaces efm0.90 ip address <IP WAN DATI CPE>/<PREFIX LENGTH>
+set interfaces efm0.90 ip defaultrouter <IP DATI PE>
+
+!#################### CONFIGURAZIONE IN CASO CI SIA ANCHE LA VOCE ##################!
+top
+add interfaces IFC ptm1 efm0
+add interfaces IFC ptm1 802.1QP 90 efm0.90
+add interfaces IFC ptm1 802.1QP 45 efm0.45
+set interfaces efm0.90 description Interfaccia_Dati
+set interfaces efm0.90 ip address <IP WAN DATI CPE>/<PREFIX LENGTH>
+set interfaces efm0.90 ip defaultrouter <IP DATI PE>
+set interfaces efm0.45 description Interfaccia_Voce
+set interfaces efm0.45 ip address <IP WAN VOCE CPE>/<PREFIX LENGTH>
+set interfaces efm0.45 ip defaultrouter <IP VOCE PE>
+
+
+*******
+(1) Comando da utilizzare per confi-gurare l’interfaccia fisica SHDSL EFM a usare una coppia di fili (singolo cavo rj11).
+(2) Comando da utilizzare per confi-gurare l’interfaccia fisica SHDSL EFM a usare entrambe le coppie (doppio cavo rj11).
+******

@@ -1,0 +1,18 @@
+top
+add interfaces IFC eth1 eth1
+set eth1 link-mode 100-full
+add interfaces IFC ptm0 ptm0 
+add interfaces IFC ptm0 802.1QP 90 ptm0.90 
+add interfaces IFC ptm0 802.1QP 45 ptm0.45  
+add interfaces IFC eth1 802.1QP 90 eth1.90 
+add interfaces IFC eth1 802.1QP 45 eth1.45 
+add bridges BRIDGE 1 
+add bridges BRIDGE 2 
+add bridges bridge1 IFC ptm0.90 
+add bridges bridge1 IFC eth1.90 
+set bridges bridge1 on
+add bridges bridge2 IFC ptm0.45 
+add bridges bridge2 IFC eth1.45 
+set bridges bridge2 on 
+ 
+ 

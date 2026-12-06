@@ -1,0 +1,5 @@
+da mettere sotto seriale fisica e non sotto interfaccia Logica
+
+invert receive-clock 
+
+## Questo comando serve per alcuni DCE Telecom che potrebbero dare "degrado linea"

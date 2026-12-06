@@ -1,0 +1,14 @@
+interface Ethernet<SLOT/adaptor/PORTA> 
+description Collegamento VDSL vs PE <NAME PE>
+set flow-stat interval 30 
+# 
+interface Ethernet<SLOT/adaptor/PORTA>.93 
+description Collegamento Dati alla rete Fastweb 
+set flow-stat interval 30 
+dot1q termination vid <NUMERO DOT1Q>
+ip address <IP CPE> <MASK>
+statistic enable inbound 
+statistic enable outbound 
+# 
+------------------------------------------ 
+ip route-static 0.0.0.0 0.0.0.0 <GATEWAY>

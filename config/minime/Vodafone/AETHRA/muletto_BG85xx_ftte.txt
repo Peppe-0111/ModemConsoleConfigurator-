@@ -1,0 +1,58 @@
+Gtop
+top
+set system name muletto
+set system scroll-line 0
+add aaa RAC-ACCOUNT backup ato atopasswd ADMIN any
+add aaa PROFILE LOCAL
+set aaa local account-group backup
+set system aaa-profile LOCAL
+set system privilege-map privilege-level-5 privilege5
+privilege system add privilege5 USER
+privilege system COMMAND privilege5 ENABLE conf
+add interfaces IFC eth1 802.1QP 1035 vcc1
+set eth1 media-mode sfp
+add bridges BRIDGE 0
+set bridges bridge0 on
+add interfaces ifc eth0-1 eth0-1
+add interfaces ifc eth0-2 eth0-2 
+add interfaces ifc eth0-3 eth0-3
+add interfaces ifc eth0-4 eth0-4
+add bridges bridge0 IFC eth0-1
+add bridges bridge0 IFC eth0-2
+add bridges bridge0 IFC eth0-3
+add bridges bridge0 IFC eth0-4
+set interfaces vcc1 ip address <IP_ADD_WAN_VOCE>/<SUBNETMASK_WAN_VOCE>
+set interfaces vcc1 ip defaultrouter <IP_ADD_BNG_VOCE>
+add interfaces IFC eth1 802.1QP <1036/1037> vcc2
+set interfaces vcc2 ip address <IP_ADD_WAN_DATI>/<SUBNETMASK_WAN_DATI>
+set interfaces vcc2 ip defaultrouter <IP_ADD_BNG_DATI>
+add interfaces IFC bridge0 lan_dati
+set interfaces lan_dati description *** LAN CLIENTE DATI ***
+set interfaces lan_dati ip address 192.168.1.1/24
+set interfaces lan_dati mean-rate-window 60
+set dhcpserver on 
+add dhcpserver ifc lan_dati 
+set dhcpserver lan_dati startaddress 192.168.1.2
+set dhcpserver lan_dati endaddress 192.168.1.254
+set dhcpserver lan_dati netmask 255.255.255.0
+set dhcpserver lan_dati defaultrouter 192.168.1.1
+set dhcpserver lan_dati dns1 91.80.39.6
+set dhcpserver lan_dati dns2 91.80.39.7
+set dhcpserver lan_dati leasetime 432000
+set dhcpserver lan_dati hostname PC_0
+set dhcpserver lan_dati domainname LocalDomain
+add ip route 0.0.0.0 0.0.0.0 <IP_ADD_BNG_DATI>
+add ip route 91.80.33.0 255.255.255.128 <IP_ADD_BNG_VOCE>
+add ip route 91.80.34.0 255.255.255.128 <IP_ADD_BNG_VOCE>
+add ip route 91.80.37.0 255.255.255.128 <IP_ADD_BNG_VOCE>
+add napt IFC vcc2 
+add napt vcc2 MAP 192.168.1.0 255.255.255.0 <IP_ADD_WAN_DATI>
+set napt vcc2 on
+add classifier-map 111 1 deny tcp any router anyport equ telnet 
+add classifier-map 111 2 deny tcp any router anyport equ 22 
+add classifier-map 111 3 deny udp any router anyport range 5060 5061 
+add classifier-map 111 4 deny tcp any router anyport range 5060 5061 
+add classifier-map 111 5 deny udp any router anyport equ dns
+add classifier-map 111 6 permit anyprot any any
+add firewall PACKET-FILTER 111 IFC vcc2 IN
+

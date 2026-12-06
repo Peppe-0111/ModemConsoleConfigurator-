@@ -1,0 +1,16 @@
+#
+interface Ethernet0/0/0 
+description Collegamento VDSL vs PE rm-magliana-ar901
+set flow-stat interval 30
+shutdown 
+undo vdsl bind 
+undo shutdown 
+#
+interface Ethernet0/0/0.<ptm_dati> 
+description Collegamento Dati alla rete Fastweb
+set flow-stat interval 30
+dot1q termination vid <ptm_dati>
+ip address <IP WAN DATA CPE> <MASk>
+statistic enable inbound
+statistic enable outbound
+#

@@ -1,0 +1,41 @@
+######################## Fibra attestata ad MSAN (NGN) ###########################
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>
+description Collegamento <FIBRA/SDH> alla rete Fastweb vs PE <PE HOSTNAME>
+set flow-stat interval 30
+combo-port {copper | fiber} (1)
+negotiation auto 
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>.<VLAN ID DATI> (3)
+description Collegamento <FIBRA/SDH> alla rete Fastweb vs PE <PE HOSTNAME>
+dot1q termination vid <VLAN ID DATI>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+arp broadcast enable
+statistic enable inbound
+statistic enable outbound
+#
+
+
+(1) solo nel caso di porte dual-purpose
+Nel caso di attestazione MSAN la porta è RJ45 elettrica.
+
+(3) il valore di <VLAN ID DATI> è variabile in funzione del servizio:
+VPN: 100
+INTERNET: 90
+
+
+oppure
+
+
+interface GigabitEthernet0/0/4
+set flow-stat interval 30
+undo portswitch (ove necessario)
+#
+interface GigabitEthernet0/0/4.<tag>
+description Collegamento FIBRA
+dot1q termination vid <tag>
+ip address <ip> <mask>
+arp broadcast enable
+statistic enable inbound
+statistic enable outbound
+#

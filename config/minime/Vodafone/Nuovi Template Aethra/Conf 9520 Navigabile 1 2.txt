@@ -1,0 +1,75 @@
+set system privilege-map privilege-level-5 privilege5
+add aaa PROFILE LOCAL 
+add aaa RAC-ACCOUNT backup ato atopasswd ADMIN any 
+set system name muletto
+set system scroll-line 0
+set aaa local account-group backup
+set system aaa-profile LOCAL 
+set wlan0 RF-mode b-g-n
+set wlan0 ssid ATOS-NT:wlan0
+set wlan0 nick ATOS-NT:wlan0-NICK
+set wlan1 RF-mode ax-ac-an
+set wlan1 ssid ATOS-NT:wlan1
+set wlan1 nick ATOS-NT:wlan1-NICK
+set wlan1 chan-width 160
+add bridges BRIDGE 0 
+add bridges BRIDGE 1 
+set bridges bridge0 on
+set bridges bridge1 on
+add interfaces IFC bridge0 lan_dati 
+add interfaces IFC bridge1 lan_voce 
+add interfaces IFC eth0-2 eth0-2 
+add interfaces IFC eth0-3 eth0-3 
+add interfaces IFC eth0-4 eth0-4 
+add interfaces IFC eth3 eth3 
+add interfaces IFC eth0-2 802.1QP 30 port_dati_2 
+add interfaces IFC eth0-3 802.1QP 30 port_dati_3 
+add interfaces IFC eth0-4 802.1QP 30 port_dati_4 
+add interfaces IFC eth0-1 eth0-1 
+add interfaces IFC eth0-1 802.1QP 1035 vcc1 
+add interfaces IFC eth0-1 802.1QP 1036 vcc2 
+add bridges bridge0 IFC port_dati_2 
+add bridges bridge0 IFC port_dati_3 
+add bridges bridge0 IFC eth0-2 
+add bridges bridge0 IFC eth0-3 
+add bridges bridge0 IFC eth0-4 
+add classifier-map 111 1 deny tcp any router anyport equ telnet 
+add classifier-map 111 2 deny tcp any router anyport equ 22 
+add classifier-map 111 3 deny udp any router anyport range 5060 5061 
+add classifier-map 111 4 deny tcp any router anyport range 5060 5061 
+add classifier-map 111 5 deny udp any router anyport equ dns 
+add classifier-map 111 6 permit anyprot any any 
+set interfaces vcc1 loglevel 4
+set interfaces vcc1 description ** Circuito WAN VOCE **
+set interfaces vcc1 mean-rate-window 5
+set interfaces vcc1 ip address 1.21.0.99/20
+set interfaces vcc1 ip defaultrouter 1.21.0.1
+set interfaces vcc2 loglevel 4
+set interfaces vcc2 description ** Circuito WAN DATI **
+set interfaces vcc2 mean-rate-window 60
+set interfaces vcc2 ip address 31.27.48.92/25
+set interfaces vcc2 ip defaultrouter 31.27.48.1
+set interfaces lan_dati description *** LAN CLIENTE DATI ***
+set interfaces lan_dati mean-rate-window 60
+set interfaces lan_dati ip address 192.168.2.1/24
+add dhcpserver IFC lan_dati 
+set dhcpserver on
+set dhcpserver check-exists-host on
+set dhcpserver lan_dati startaddress 192.168.2.2
+set dhcpserver lan_dati endaddress 192.168.2.254
+set dhcpserver lan_dati netmask 255.255.255.0
+set dhcpserver lan_dati defaultrouter 192.168.2.1
+set dhcpserver lan_dati dns1 91.80.39.6
+set dhcpserver lan_dati dns2 91.80.39.7
+set dhcpserver lan_dati leasetime 432000
+set dhcpserver lan_dati hostname PC_0
+set dhcpserver lan_dati domainname LocalDomain
+set security off
+add ip route 91.80.33.0 255.255.255.128 1.21.0.1 1 
+add ip route 91.80.34.0 255.255.255.128 1.21.0.1 1 
+add ip route 91.80.37.0 255.255.255.128 1.21.0.1 1 
+add ip route 0.0.0.0 0.0.0.0 31.27.48.1 1 
+add napt IFC vcc2 
+add napt vcc2 MAP 192.168.1.0 255.255.255.0 31.27.48.92
+set napt vcc2 on
+add firewall PACKET-FILTER 111 IFC vcc2 IN 

@@ -1,0 +1,33 @@
+**conf 2M**
+top
+add shdsl0 PHY 0 pair1 atm
+set shdsl0 shdsl0.0 force-shdsl on
+set shdsl0 shdsl0.0 margin 0
+
+**conf 4M**
+top
+add shdsl0 PHY 0 pair1-2 atm
+set shdsl0 shdsl0.0 force-shdsl on
+set shdsl0 shdsl0.0 margin 0
+
+**conf comune**
+top
+add atm vcc 0
+set atm vcc0 send-buffer 128000
+set atm vcc0 traffic-type UBR <UBR> (2)
+set atm vcc0 vpi <vpi>
+set atm vcc0 vci <vci>
+
+(2) <UBR> =
+PCR UP in kbps della linea. Si ricorda che PCR 2M corrisponde a 2048 kbps; PCR 4M a 4096 kbps
+
+top
+add interfaces IFC vcc0 <encapsulation>
+set interfaces vcc0 description WAN Dati
+set interfaces vcc0 ip address <ip/mask>
+set interfaces vcc0 ip <defaultrouter | remote-address> <IP DATI PE> (5)
+
+(5) la comandistica dipende dalla moda-lità di incapsula-mento: <defaultrou-ter> se la modalità di incapsulamento è 802.3; <remote-ad-dress> se la moda-lità di incapsula-mento è IP.
+
+
+

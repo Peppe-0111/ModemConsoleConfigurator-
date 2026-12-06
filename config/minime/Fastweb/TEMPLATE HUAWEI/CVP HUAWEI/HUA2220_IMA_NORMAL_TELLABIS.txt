@@ -1,0 +1,35 @@
+#
+interface Ima-group2/0/0
+ set flow-stat interval 30
+ ima-standard normal
+#
+interface Ima-group2/0/0.100
+ description Collegamento alla rete Fastweb - TD 122319/84 vs BRAS pd-mestre-ar006
+ set flow-stat interval 30
+ ip address 83.103.28.48 255.255.255.128
+ pvc 10/154
+  service ubr 4096
+  map ip 83.103.28.1 broadcast
+  oam loopback up 5 down 5 retry-frequency 5
+#
+#
+ip route-static 0.0.0.0 0.0.0.0 83.103.28.1 preference 1
+#
+#
+interface Atm2/0/0
+ima ima-group 2/0/0
+frame-format crc4-adm
+#
+interface Atm2/0/1
+ima ima-group 2/0/0
+frame-format crc4-adm
+#
+#
+interface Atm2/0/2
+ima ima-group 2/0/0
+frame-format crc4-adm
+#
+interface Atm2/0/3
+ima ima-group 2/0/0
+frame-format crc4-adm 
+-- 

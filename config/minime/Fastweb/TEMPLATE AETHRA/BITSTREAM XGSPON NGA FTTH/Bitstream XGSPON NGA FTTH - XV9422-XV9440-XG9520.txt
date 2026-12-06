@@ -1,0 +1,52 @@
+
+---------------------------- Comandi per XV9422 8 e 16-core ----------------------------
+
+top
+set ethX link-mode 10G-full
+
+---------------------------- Comandi per XV9440 ----------------------------
+
+top
+set ethX link-mode 10G-full (3)
+
+---------------------------- Comandi per XG9520-WAX PERFORMANCE LICENSE ----------------------------
+
+top
+set ethX link-mode 10G-full
+
+---------------------------------------- Configurazione comune ------------------------------------
+
+top
+add interfaces IFC ethX ethX
+
+top
+add interfaces IFC ethX 802.1QP <VLAN ID DATI> ethX_dati (1)
+set interfaces ethX_dati description WAN Dati BS XGSPON NGA FTTH ID <TD Cliente>
+vs PE <PE HOSTNAME> <pr | bk>
+set interfaces ethX_dati ip address <IP WAN CPE DATI>/<PREFIX LENGTH>
+set interfaces ethX_dati ip defaultrouter <IP WAN PE DATI>
+set interfaces ethX_dati service-8021q priority 2 (2)
+
+----- per XV9422 8 core e 16 core ---
+
+X = 4 oppure 5
+
+---- per XV9440 ----
+
+X = 5 oppure 6 oppure 7
+
+---- per XG9520-WAX PERFORMANCE LICENSE ----
+X = 1
+
+(1) <VLAN ID DATI>
+è la user-vlan richiesta a TIM:
+90 (Dati Internet)
+100 (Dati VPN)
+
+(2) Tale comando
+esegue il marking
+del traffico dati con
+cos 2
+
+(3) comando di default che permette
+di settare l’interfaccia a 10G

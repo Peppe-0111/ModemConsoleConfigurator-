@@ -1,0 +1,45 @@
+####################### ADSL WS ##############################
+
+set workmode slot <SLOT> VDSL atm 
+#
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+#
+interface ATM<SLOT>/0/0.100 p2p
+mtu 1500
+set flow-stat interval 30
+description Collegamento WAN ADSL 
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+pvc 8/35
+service ubr 1024
+encapsulation aal5snap
+map ip <IP WAN DATA PE> broadcast
+#
+
+#################### ADSL ULL WSBSEth #######################
+
+interface Virtual-Ethernet0/0/100
+description Collegamento WAN ADSL 
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+
+set workmode slot <SLOT> VDSL atm 
+#
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+#
+interface ATM<SLOT>/0/0.100 p2p
+description Collegamento WAN ADSL 
+set flow-stat interval 30
+statistic enable inbound
+statistic enable outbound
+pvc 8/35
+service ubr 1024
+map bridge Virtual-Ethernet0/0/100
+encapsulation aal5snap
+#

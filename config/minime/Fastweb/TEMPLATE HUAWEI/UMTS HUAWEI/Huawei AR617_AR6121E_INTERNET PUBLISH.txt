@@ -1,0 +1,145 @@
+@@@@@@@@@@@@@@@@@@ Internet con SUBNET PUBBLICA @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+#USERNAME:<USERNAME_M2M>
+#PASSWORD:<PASSWORD_M2M>
+<IP_LOOPBACK_LNS>
+##################  PROCEDURA #########################################
+
+1- ESEGUIRE AGGIORNAMENTO IOS (come da indicazioni documentazione Fastweb)
+2- ESEGUIRE SBLOCCO SIM
+3- INSERIRE CONFIGURAZIONE
+
+
+
+------------------------- Sblocco SIM ------------------------- 
+system-view
+
+interface cellular<slot>/0/0
+pin verify auto (invio)
+#inserire <PIN>
+
+
+pin verification disable(invio)
+#inserire <PIN>
+
+
+------------------------- abilitazione telnet ------------------------- 
+
+system-view
+
+
+telnet server permit interface all
+telnet server enable
+undo ssh server compatible-ssh1x enable
+ssh server permit interface all
+stelnet server enable
+ssh client first-time enable
+
+aaa 
+ authentication-scheme default
+ authorization-scheme default
+ accounting-scheme default
+ domain default 
+ domain default_admin 
+ local-user admin password simple admin
+ local-user admin service-type http
+ local-user original password cipher ready7GO!
+y
+ local-user original privilege level 15
+ local-user original service-type telnet terminal ssh ftp
+
+user-interface vty 0 4
+ authentication-mode aaa
+
+user-interface maximum-vty 15
+user-interface vty 0 14
+ idle-timeout 5 0
+ authentication-mode aaa
+ protocol inbound all
+
+------ Comando per non reimpostare Password ----------
+ 
+aaa
+local-aaa-user password policy administrator
+undo password alert original
+password expire 999
+
+##############################################
+---------- Dalla release V300R019C10SPC600 (^) in poi ----------------
+---------- Per il solo AR502H-5G, dalla release V200R021C10SPC100 in poi ----------------
+
+
+# 
+apn profile default-apn
+apn defaultdc.fastweb.it
+#
+apn profile DATA-PROFILE
+user name <USERNAME_M2M> password cipher <PASSWORD_M2M> authentication-mode chap
+apn aziende.fastweb.it
+#
+interface Cellular <SLOT>/0/0
+shutdown
+multi-apn enable
+y
+mode lte auto
+# mode 5g auto ### Cellular in modalità 5g;Comando da inserire solamente per AR502H-5G ###
+#
+#
+interface Cellular <SLOT>/0/0:1
+shutdown
+description Canale 4G ATTACH APN
+dialer enable-circular
+undo dialer timer autodial
+undo modem auto-recovery dial action modem-reboot
+undo modem auto-recovery services-unavailable
+undo ip address negotiate
+dialer timer idle 45
+apn-profile default-apn
+dialer number *98*1#
+undo shutdown
+#
+interface Cellular <SLOT>/0/0:2
+shutdown
+description Canale 4G DATA-PROFILE APN
+dialer enable-circular
+undo dialer timer autodial
+undo modem auto-recovery dial action modem-reboot
+undo modem auto-recovery services-unavailable
+dialer timer idle 45
+apn-profile DATA-PROFILE
+dialer number *98*1#
+standby timer routing-disable 15
+dialer-group 1
+ip address negotiate
+undo shutdown
+#
+cellular profile default
+undo modem auto-recovery dial action modem-reboot
+undo modem auto-recovery icmp-unreachable action modem-reboot
+undo modem auto-recovery services-unavailable
+#
+interface Cellular <SLOT>/0/0
+# undo modem auto-recovery icmp-unreachable action modem-reboot ################Comandi da togliere, esclusivamente su AR6121E o AR6280 con SIC-5G-100.
+undo shutdown 
+#
+
+#
+standby routing-rule 1 ip 7.0.255.1 255.255.255.255
+dialer timer warmup 45
+#
+#
+dialer-rule
+dialer-rule 1 ip permit
+#
+#
+interface Cellular <SLOT>/0/0:2
+shutdown
+standby routing-group 1
+ip address negotiate
+undo shutdown
+#
+#
+
+#
+ip route-static <IP_LOOPBACK_LNS> 255.255.255.255 Cellular <SLOT>/0/0:2 preference 1
+ip route-static 93.40.132.1 255.255.255.255 Cellular <SLOT>/0/0:2 preference 1

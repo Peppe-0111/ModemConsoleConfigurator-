@@ -1,0 +1,16 @@
+top
+add shdsl0 PHY 0 pair1-2 atm
+set shdsl0 shdsl0.0 force-shdsl on
+set shdsl0 shdsl0.0 margin 0
+top
+add atm vcc 0
+set atm vcc0 send-buffer 128000
+set atm vcc0 traffic-type UBR 4096
+set atm vcc0 vpi 8
+set atm vcc0 vci 36
+top
+add interfaces IFC vcc0 802.3 vcc0
+set interfaces vcc0 ip address <ip/net mask>
+set interfaces vcc0 ip <rotta>
+top
+add ip route default  <rotta>

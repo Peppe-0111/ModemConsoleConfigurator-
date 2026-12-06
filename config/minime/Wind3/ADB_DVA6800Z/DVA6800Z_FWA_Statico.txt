@@ -1,0 +1,283 @@
+management
+users
+user csadmin
+password smallbusiness#A#0000#A
+cliPrompt FWA_OS_STATIC
+enable
+return
+alg sip
+disable
+return
+voip
+sip
+noCallOnOthersFXS false
+exit
+profile Linea1
+sip
+proxyServer sme.vippbx.windtre.it
+registrarServer sme.vippbx.windtre.it
+outboundProxy sme.vippbx.windtre.it
+userAgentDomain windtre.it
+exit
+enable
+line Line1
+directoryNumber DN_CLIENTE
+sip
+authUsername DN_CLIENTE
+authPassword PASSWORD_DN
+exit
+callFeatures
+cw disable
+exit
+comfortNoise disable
+codec G.711MuLaw
+disable 
+exit
+codec G.711ALaw
+enable
+exit
+codec G.729
+enable
+exit
+enable
+return
+voip
+profile Linea1
+line Line2
+directoryNumber DN_CLIENTE
+sip
+authUsername DN_CLIENTE
+authPassword PASSWORD_DN
+exit
+callFeatures
+cw disable
+exit
+comfortNoise disable
+codec G.711MuLaw
+disable 
+exit
+codec G.711ALaw
+enable
+exit
+codec G.729
+enable
+exit
+!enable
+exit
+return
+management
+sshServer
+localAccess
+sessionLifetime 900
+acl disable
+enable
+exit
+remoteAccess
+sessionLifetime 900
+acl enable
+add aclRule ACLRule1
+aclRule ACLRule1
+description "Management Ivrea"
+type Host
+ipv4Address 161.27.15.65
+enable
+exit
+add aclRule ACLRule2
+aclRule ACLRule2
+description "ADSL TACVOCE Ivrea"
+type Host
+ipv4Address 151.58.23.6
+enable
+exit
+add aclRule ACLRule3
+aclRule ACLRule3
+description "Management Roma"
+type Subnet
+ipv4Address 212.141.0.0
+ipv4Mask 255.255.0.0
+enable
+exit
+enable
+return
+management
+webGui
+remoteAccess
+acl enable
+add aclRule ACLRule1
+aclRule ACLRule1
+type Host
+ipv4Address 151.8.159.165
+enable
+exit
+add aclRule ACLRule2
+aclRule ACLRule2
+description "ADSL TACVOCE Ivrea"
+type Host
+ipv4Address 151.58.23.6
+enable
+exit
+add aclRule ACLRule3
+aclRule ACLRule3
+type Subnet
+ipv4Address 151.58.211.48
+ipv4Mask 255.255.255.248
+enable
+exit
+add aclRule ACLRule4
+aclRule ACLRule4
+type Subnet
+ipv4Address 151.13.236.96
+ipv4Mask 255.255.255.240
+enable
+exit
+add aclRule ACLRule5
+aclRule ACLRule5
+type Host
+ipv4Address 151.8.152.81
+enable
+exit
+add aclRule ACLRule6
+aclRule ACLRule6
+type Subnet
+ipv4Address 151.13.235.0
+ipv4Mask 255.255.255.240
+enable
+exit
+add aclRule ACLRule7
+aclRule ACLRule7
+type Host
+ipv4Address 151.58.23.74
+enable
+exit
+add aclRule ACLRule8
+aclRule ACLRule8
+type Subnet
+ipv4Address 151.13.33.0
+ipv4Mask 255.255.255.0
+enable
+exit
+add aclRule ACLRule9
+aclRule ACLRule9
+type Subnet
+ipv4Address 212.141.0.0
+ipv4Mask 255.255.0.0
+enable
+exit
+add aclRule ACLRule10
+aclRule ACLRule10
+type Subnet
+ipv4Address 151.36.193.104
+ipv4Mask 255.255.255.248
+enable
+exit
+add aclRule ACLRule11
+aclRule ACLRule11
+type Subnet
+ipv4Address 193.70.161.240
+ipv4Mask 255.255.255.240
+enable
+exit
+add aclRule ACLRule12
+aclRule ACLRule12
+type Subnet
+ipv4Address 192.106.187.0
+ipv4Mask 255.255.255.0
+enable
+exit
+add aclRule ACLRule13
+aclRule ACLRule13
+type Subnet
+ipv4Address 151.17.210.128
+ipv4Mask 255.255.255.192
+enable
+exit
+add aclRule ACLRule14
+aclRule ACLRule14
+type Subnet
+ipv4Address 195.210.92.0
+ipv4Mask 255.255.252.0
+enable
+exit
+enable
+return
+firewall
+chain Chain1
+rule Rule2
+disable
+return
+management
+tr069Agent 
+acs url http://acswind.wind.it:8016/TR069
+acs username hdm
+acs password hdm
+periodicInformInterval 86400
+connReq username libero
+connReq password TR069
+return
+bridging
+bridge Bridge1
+ip
+dhcpv4Server
+pool First\ Pool 
+option 66
+value String https://s2.officesmart.windtrebusiness.it:443/sip-ps/$MA.cfg
+enable
+exit
+option 160
+value String https://officesmart.windtrebusiness.it/sip-ps
+enable
+exit
+option 114
+value String https://officesmart.windtrebusiness.it/sip-ps
+enable
+return
+bridging
+bridge Bridge\ IPPhone_100
+enable
+lanRouting enable 
+return
+!bridging
+!bridge Bridge\ IPPhone_200
+!enable
+!lanRouting enable 
+!return
+!bridging
+!bridge Bridge\ IPPhone_300
+!enable
+!lanRouting enable 
+!return
+qos
+add classificationRule Accession_Desktop
+classificationRule Accession_Desktop
+interface Bridge.1.Port1
+dstIp add 151.7.86.150/32
+dstIp add 151.7.81.102/32
+dscpMark value 46
+ethPrioMark value 5
+trafficClass new 20
+enable
+exit
+queue HP 
+trafficClass add 20[Accession_Desktop]
+return
+configSave
+exit
+configure
+bridging
+bridge Bridge\ IPPhone_100
+ip BridgeIPPhone1
+dhcpv4Server
+pool Third\ Pool
+del option 66
+return
+exit
+system
+customerDefault save
+exit 
+system
+customerDefault save
+exit
+configSave
+system
+customerDefault save
+return

@@ -1,0 +1,124 @@
+! ***** ATTENTION - ALL LINES PRECEDED BY THE CHARACTER "!" THEY ARE COMMENTS THAT THE MACHINE RECOGNIZES AS SUCH *****
+! ***** THEREFORE IT IS NOT NECESSARY TO REMOVE SUCH LINES *****
+!
+bridging
+del bridge "Bridge IPPhone_100"
+del bridge "Bridge IPPhone_200"
+del bridge "Bridge IPPhone_300"
+del bridge Bridge2
+bridge Bridge1
+del port Port2
+del port Port5
+del port Port6
+return
+!
+!
+! ***** REMOVE CLASSIFICATION RULES FOR IP PHONE  *****
+qos
+del classificationRule IPPhone_100
+del classificationRule IPPhone_200
+del classificationRule IPPhone_300
+return
+!
+! ***** DISABLE WIFI RADIO  *****
+interface
+wifi Radio1
+disable
+exit
+wifi Radio2
+disable
+return
+!
+! ***** IP INTERFACE CREATION ON LAN 1 VLAN TAGGED 30 FOR CONNECTION WITH FORTIGATE LINK1 *****
+!
+bridging
+add bridge FORTIGATE_BRIDGE
+bridge FORTIGATE_BRIDGE
+std 802.1Q
+add port Ethernet.Interface1 FORTIGATE_PORT
+port FORTIGATE_PORT
+vlanID new 30
+untagged disable
+enable
+exit
+enable
+ip FORTIGATE_BRIDGE_IP
+add ipv4StaticAddr 151.5.128.1/30 FORTIGATE_BRIDGE_IP
+ipv4StaticAddr FORTIGATE_BRIDGE_IP
+address 151.5.128.1/30
+enable
+return
+!
+!
+!
+interface
+dsl Line1 
+atm Link1 
+ethLink Link2 
+ppp Interface1 
+
+! ***** Set Username PPP1 SME Customers***** 
+
+username benvenuto@megaoffice.it
+
+! ***** Set Password PPP1 SME Customers *****
+
+password ospite
+return
+
+interface
+optical Interface1
+ethLink Link8 
+ppp Interface2
+
+! ***** Set User PPP2 SME Customers***** 
+
+username benvenuto@megaoffice.it
+
+! ***** Set Password PPP2 SME Customers ***** 
+
+password ospite
+return
+
+!
+!
+
+! ***** PROVISIONINGCODE ACS - REPLACE SDWAN INSTEAD OF THE FINAL TAG *****
+management
+tr069Agent
+acs url http://acswind.wind.it:8016/TR069
+acs username hdm
+acs password hdm
+periodicInformInterval 86400
+connReq username libero
+connReq password TR069
+provisioningCode SDWAN
+return
+!
+!
+! ***** PORTMAPPING ***** 
+nat
+add portmapping PortMapping2
+add portmapping PortMapping3
+portmapping PortMapping2
+host new 151.5.128.2
+description "PortMap 151.5.220.69"
+allInterfaces enable
+remoteHostSource 151.5.220.69
+enable
+exit
+portmapping PortMapping3
+host new 151.5.128.2
+description "PortMap 151.5.220.70"
+allInterfaces enable
+remoteHostSource 151.5.220.70
+enable
+return
+
+configSave
+exit
+
+system
+customerDefault save
+restore defaultSettings
+

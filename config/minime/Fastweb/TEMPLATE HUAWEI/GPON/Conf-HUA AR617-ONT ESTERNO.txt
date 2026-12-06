@@ -1,0 +1,41 @@
+set priority dot1p 0 **Per tecnologia BS GPON**
+interface GigabitEthernet0/0/4
+description Connessione verso FASTWEB
+set flow-stat interval 30
+duplex full
+speed 1000
+#
+interface GigabitEthernet0/0/4.<tag>
+description Collegamento Dati GPON vs PE 
+set flow-stat interval 30
+dot1q termination vid <tag>
+ip address <ip/netmask>
+statistic enable inbound
+statistic enable outbound
+#
+ip route-static 0.0.0.0 0.0.0.0 <ip pe> preference 1
+#
+aaa 
+ authentication-scheme default
+ authorization-scheme default
+ accounting-scheme default
+ domain default 
+ domain default_admin 
+ local-user admin password simple admin
+ local-user admin service-type http
+ local-user original password cipher ready7GO! privilege level 15
+ local-user original privilege level 15
+ local-user original ftp-directory flash: 
+ local-user original service-type ftp telnet terminal ssh
+ local-aaa-user password policy administrator
+ #
+user-interface vty 0 4
+ authentication-mode aaa
+#
+user-interface maximum-vty 15
+user-interface vty 0 14
+ idle-timeout 5 0
+ authentication-mode aaa
+protocol inbound telnet
+telnet server permit interface all
+telnet server enable

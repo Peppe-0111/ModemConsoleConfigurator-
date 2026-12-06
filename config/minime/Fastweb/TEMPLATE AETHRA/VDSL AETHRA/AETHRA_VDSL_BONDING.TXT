@@ -1,0 +1,11 @@
+set xdsl0 bonding on
+top
+set system name <hostname>
+add interfaces IFC ptm0 ptm0
+add interfaces IFC ptm0 802.1QP 90 ptm_dati
+set interfaces ptm_dati ip address <ip cpe>/24
+set interfaces ptm_dati ip defaultrouter 93.54.116.1
+set system timesync local-ip-address 93.54.116.81
+add ip route 0.0.0.0 0.0.0.0 93.54.116.1
+top
+system password ADMIN <empty> saetta saetta

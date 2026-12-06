@@ -1,0 +1,70 @@
+:top
+top
+set system name muletto
+set system scroll-line 0
+add aaa RAC-ACCOUNT backup ato atopasswd ADMIN any
+add aaa PROFILE LOCAL
+set aaa local account-group backup
+set system aaa-profile LOCAL
+set system privilege-map privilege-level-5 privilege5
+privilege system add privilege5 USER
+privilege system COMMAND privilege5 ENABLE conf
+add eth0 VLAN 30 1,2,3,4
+set eth0 port1 default-vid 30
+set eth0 port2 default-vid 30
+set eth0 port3 default-vid 30
+set eth0 port4 default-vid 30
+set xdsl0 mode adsl_auto_xa
+add atm VCC 1 atm0
+add atm VCC 2 atm0
+set atm vcc1 vpi 10
+set atm vcc1 vci 35
+add interfaces IFC vcc1 802.3 vcc1
+set interfaces vcc1 ip address <IP_ADD_WAN_VOCE>/<MASK_WAN_VOCE_IN_FORMATO_/XX>
+set interfaces vcc1 ip defaultrouter <IP_ADD_BNG_VOCE>
+add interfaces IFC vcc2 802.3 vcc2
+set interfaces vcc2 ip address <IP_ADD_WAN_DATI>/<MASK_WAN_DATI_IN_FORMATO_/XX>
+set interfaces vcc2 ip defaultrouter <IP_ADD_BNG_DATI>
+set atm vcc2 vpi 10
+set atm vcc2 vci 36
+add interfaces IFC eth0 802.1QP 30 vlan30
+set interfaces vlan30 ip address 192.168.1.1/24
+set dhcpserver on 
+add dhcpserver ifc vlan30 
+set dhcpserver vlan30 startaddress 192.168.1.2
+set dhcpserver vlan30 endaddress 192.168.1.254
+set dhcpserver vlan30 netmask 255.255.255.0
+set dhcpserver vlan30 defaultrouter 192.168.1.1
+set dhcpserver vlan30 dns1 91.80.39.6
+set dhcpserver vlan30 dns2 91.80.39.7
+set dhcpserver vlan30 leasetime 432000
+set dhcpserver vlan30 hostname PC_0
+set dhcpserver vlan30 domainname LocalDomain
+add ip route 0.0.0.0 0.0.0.0 <IP_ADD_BNG_DATI>
+add ip route 91.80.33.0 255.255.255.128 <IP_ADD_BNG_VOCE>
+add ip route 91.80.34.0 255.255.255.128 <IP_ADD_BNG_VOCE>
+add ip route 91.80.37.0 255.255.255.128 <IP_ADD_BNG_VOCE>
+add napt IFC vcc2 
+add napt vcc2 MAP 192.168.1.0 255.255.255.0 <IP_ADD_WAN_DATI>
+set napt vcc2 on
+add classifier-map 111 1 deny udp any router anyport equ 5060
+add classifier-map 111 2 deny tcp any router anyport equ 5060
+add classifier-map 111 3 deny udp any router anyport equ 5061
+add classifier-map 111 4 deny tcp any router anyport equ 5061
+add classifier-map 111 5 deny udp any router anyport equ 2944
+add classifier-map 111 6 deny tcp any router anyport equ 2944
+add classifier-map 111 7 deny udp any router anyport equ 2517
+add classifier-map 111 8 deny udp any router anyport equ 2427
+add classifier-map 111 9 deny tcp any router anyport equ 2428
+add classifier-map 111 10 deny udp any router anyport equ 2099
+add classifier-map 111 11 deny tcp any router anyport equ 2099
+add classifier-map 111 12 deny tcp any router anyport equ 2000
+add classifier-map 111 13 deny udp any router anyport equ 1720
+add classifier-map 111 14 deny tcp any router anyport equ 1720
+add classifier-map 111 15 deny udp any router anyport equ 1719
+add classifier-map 111 16 deny tcp any router anyport equ 1718
+add classifier-map 111 17 deny tcp any router anyport equ telnet
+add classifier-map 111 18 deny tcp any router anyport equ 22
+add classifier-map 111 19 deny udp any router anyport equ dns
+add classifier-map 111 20 permit anyprot any any
+add firewall PACKET-FILTER 111 IFC vcc2 IN

@@ -1,0 +1,43 @@
+#
+set workmode slot 1 shdsl ptm
+
+**DOPO QUESTO COMANDO VERIFICARE QUALE INTERFACCIA TI CREA IL CONTROLLER E MODIFICARE EVENTUALMENTE LO SHUT SULLE NUOVE INTERFACCE CREATE MODIFICANDO QUINDI 
+LA CONF AL SEGUITO**
+#
+interface Ethernet1/0/0
+shutdown
+interface Ethernet1/0/1
+shutdown
+interface Ethernet1/0/2
+shutdown
+interface Ethernet1/0/3
+shutdown
+interface Ethernet1/0/0
+shdsl bind efm 4
+
+**DOPO QUESTO COMANDO ATTENDERE 10 SECONDI CHE SALGA L'INTERFACCIA, QUINDI TOGLIERE LO SHUT DALLE NUOVE INTERFACCE**
+interface Ethernet1/0/0
+undo shutdown
+interface Ethernet1/0/1
+undo shutdown
+interface Ethernet1/0/2
+undo shutdown
+interface Ethernet1/0/3
+undo shutdown
+#
+interface Ethernet1/0/0.100
+set flow-stat interval 30
+dot1q termination vid 100
+ip address 10.11.10.17 255.255.255.252
+#
+aaa
+local-user original password cipher entity privilege level 15
+local-user original ftp-directory flash:
+local-user original service-type ftp telnet terminal ssh
+#user-interface maximum-vty 15
+user-interface vty0 14
+idle-timeout 5 0
+authentication-mode aaa
+user privilege level 15
+protocol inbound telnet
+#

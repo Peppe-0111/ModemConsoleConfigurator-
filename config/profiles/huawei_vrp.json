@@ -1,0 +1,253 @@
+{
+  "id": "huawei_vrp",
+  "name": "Huawei VRP (Router AR / Switch S-Series)",
+  "vendor": "Huawei",
+  "description": "Profilo per router Huawei AR e switch serie S con sistema operativo VRP via cavo console.",
+  "serial": {
+    "baudrate": 9600,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "xonxoff": false,
+    "rtscts": false,
+    "line_ending": "\r\n",
+    "line_delay_ms": 130
+  },
+  "cli": {
+    "comment_prefixes": ["#"],
+    "pager_prompts": ["---- More ----"],
+    "pager_continue_key": " ",
+    "enter_privileged": [],
+    "enter_config": ["system-view"],
+    "exit_config": ["return"],
+    "save_config": ["save", "Y"],
+    "factory_reset": ["reset saved-configuration", "Y", "reboot", "N", "Y"],
+    "reboot_device": ["reboot", "Y"],
+    "show_running_config": ["screen-length 0 temporary", "display current-configuration"],
+    "default_lan_interface": "Vlanif30",
+    "lan_interfaces": ["Vlanif30", "Vlanif1", "Vlanif20", "Vlanif40", "GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+    "default_port_interface": "GigabitEthernet0/0/1",
+    "port_interfaces": [
+      "GigabitEthernet0/0/0",
+      "GigabitEthernet0/0/1",
+      "GigabitEthernet0/0/2",
+      "GigabitEthernet0/0/3",
+      "GigabitEthernet0/0/4",
+      "GigabitEthernet0/0/5",
+      "GigabitEthernet0/0/8",
+      "GigabitEthernet0/0/9",
+      "XGigabitEthernet0/0/0"
+    ],
+    "default_wifi_interface": "Wlan-Radio0/0/0",
+    "wifi_interfaces": ["Wlan-Radio0/0/0", "Wlan-Radio0/0/1"],
+    "default_wan_interface": "Ethernet0/0/0.1036",
+    "wan_interfaces": [
+      "Ethernet0/0/0.1036",
+      "GigabitEthernet0/0/4.1036",
+      "GigabitEthernet0/0/9.1036",
+      "XGigabitEthernet0/0/0.1036",
+      "GigabitEthernet0/0/4.90",
+      "GigabitEthernet0/0/9.90"
+    ],
+    "default_usb_path": "usb0:/",
+    "default_tftp_lan_interface": "GigabitEthernet0/0/0"
+  },
+  "templates": {
+    "usb_list_files": [
+      "dir {usb_path}"
+    ],
+    "usb_update_copy_and_boot": [
+      "copy {usb_path}{firmware_file} flash:/{firmware_file}",
+      "Y",
+      "startup system-software {firmware_file}",
+      "display startup"
+    ],
+    "usb_update_patch": [
+      "copy {usb_path}{firmware_file} flash:/{firmware_file}",
+      "Y",
+      "startup patch {firmware_file}",
+      "patch load {firmware_file} all run",
+      "display startup"
+    ],
+    "usb_update_direct": [
+      "startup system-software {usb_path}{firmware_file}",
+      "display startup"
+    ],
+    "usb_reload": [
+      "reboot fast"
+    ],
+    "usb_config_list": [
+      "dir {usb_path}"
+    ],
+    "usb_config_startup": [
+      "copy {usb_path}{config_file} flash:/{config_file}",
+      "Y",
+      "startup saved-configuration flash:/{config_file}",
+      "display startup"
+    ],
+    "usb_config_direct": [
+      "startup saved-configuration {usb_path}{config_file}",
+      "display startup"
+    ],
+    "usb_config_reload": [
+      "reboot",
+      "N",
+      "Y"
+    ],
+    "tftp_firmware": [
+      "tftp {pc_ip} get {filename}",
+      "startup system-software {filename}",
+      "display startup"
+    ],
+    "tftp_patch": [
+      "tftp {pc_ip} get {filename}",
+      "startup patch {filename}",
+      "patch load {filename} all run",
+      "display startup"
+    ],
+    "tftp_config": [
+      "tftp {pc_ip} get {filename}",
+      "startup saved-configuration {filename}",
+      "display startup"
+    ],
+    "tftp_setup_lan": [
+      "system-view",
+      "interface {tftp_lan_iface}",
+      "ip address {router_ip} {subnet_mask}",
+      "undo shutdown",
+      "return"
+    ],
+    "tftp_setup_lan_dhcp": [
+      "system-view",
+      "dhcp enable",
+      "interface {tftp_lan_iface}",
+      "ip address {router_ip} {subnet_mask}",
+      "dhcp select interface",
+      "undo shutdown",
+      "return"
+    ],
+    "xmodem_prepare_firmware": [],
+    "xmodem_prepare_config": [],
+    "lan_ip_change": [
+      "system-view",
+      "interface {interface}",
+      "ip address {ip_address} {subnet_mask}",
+      "undo shutdown",
+      "return"
+    ],
+    "lan_dhcp_pool": [
+      "system-view",
+      "dhcp enable",
+      "ip pool {dhcp_pool_name}",
+      "network {network_address} mask {subnet_mask}",
+      "gateway-list {ip_address}",
+      "dns-list {dns_server}",
+      "quit",
+      "interface {interface}",
+      "dhcp select global",
+      "return"
+    ],
+    "lan_nat_update": [
+      "system-view",
+      "acl number 2002",
+      "rule permit source {network_address} {wildcard_mask}",
+      "return"
+    ],
+    "lan_vlan_add": [
+      "system-view",
+      "vlan {vlan_id}",
+      "name {vlan_name}",
+      "quit",
+      "interface Vlanif{vlan_id}",
+      "description *** {vlan_name} (VLAN {vlan_id}) ***",
+      "ip address {ip_address} {subnet_mask}",
+      "undo shutdown",
+      "return"
+    ],
+    "lan_vlan_dhcp": [
+      "system-view",
+      "dhcp enable",
+      "ip pool pool_vlan{vlan_id}",
+      "network {network_address} mask {subnet_mask}",
+      "gateway-list {ip_address}",
+      "dns-list {dns_server}",
+      "quit",
+      "interface Vlanif{vlan_id}",
+      "dhcp select global",
+      "return"
+    ],
+    "lan_vlan_nat": [
+      "system-view",
+      "acl number 2002",
+      "rule permit source {network_address} {wildcard_mask}",
+      "return"
+    ],
+    "lan_vlan_port_assign": [
+      "system-view",
+      "interface {port_iface}",
+      "port link-type access",
+      "description *** {vlan_name} (VLAN {vlan_id}) ***",
+      "port default vlan {vlan_id}",
+      "undo shutdown",
+      "return"
+    ],
+    "port_forward": [
+      "system-view",
+      "interface {wan_interface}",
+      "nat server protocol {protocol} global {huawei_global_target} {external_port} inside {internal_ip} {internal_port}",
+      "return"
+    ],
+    "port_access": [
+      "system-view",
+      "interface {interface}",
+      "description {description}",
+      "port link-type access",
+      "port default vlan {access_vlan}",
+      "{voice_vlan_line}",
+      "{admin_state_cmd}",
+      "return"
+    ],
+    "port_trunk": [
+      "system-view",
+      "interface {interface}",
+      "description {description}",
+      "port link-type trunk",
+      "port trunk pvid vlan {native_vlan}",
+      "port trunk allow-pass vlan {allowed_vlans_space}",
+      "{admin_state_cmd}",
+      "return"
+    ],
+    "wifi_add": [
+      "system-view",
+      "wlan",
+      "security-profile name sec-{ssid}",
+      "security wpa2 psk pass-phrase {password} aes",
+      "quit",
+      "ssid-profile name ssid-{ssid}",
+      "ssid {ssid}",
+      "quit",
+      "vap-profile name vap-{ssid}",
+      "service-vlan vlan-id {vlan_id}",
+      "ssid-profile ssid-{ssid}",
+      "security-profile sec-{ssid}",
+      "return"
+    ],
+    "wifi_modify": [
+      "system-view",
+      "wlan",
+      "security-profile name sec-{ssid}",
+      "security wpa2 psk pass-phrase {password} aes",
+      "quit",
+      "vap-profile name vap-{ssid}",
+      "service-vlan vlan-id {vlan_id}",
+      "return"
+    ]
+  },
+  "helpers": {
+    "voice_vlan_format": "voice-vlan {voice_vlan} enable",
+    "admin_up": "undo shutdown",
+    "admin_down": "shutdown",
+    "wifi_enable": "undo shutdown",
+    "wifi_disable": "shutdown"
+  }
+}

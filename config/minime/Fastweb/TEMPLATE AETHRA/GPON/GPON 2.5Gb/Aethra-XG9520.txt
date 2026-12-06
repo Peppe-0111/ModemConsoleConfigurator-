@@ -1,0 +1,15 @@
+**AETHRA XG9520**
+top
+set dpa ports eth3 mode wan
+top
+add interfaces IFC eth3 eth3
+top
+add interfaces IFC eth3 802.1QP 90 eth3_dati
+set interfaces eth3_dati ip address <ip>/mask
+set interfaces eth3_dati ip defaultrouter <pe_dati>
+top
+add ip route default <pe_dati>
+top
+system password ADMIN <empty> saetta saetta
+top
+save

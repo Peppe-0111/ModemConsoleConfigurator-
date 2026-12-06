@@ -1,0 +1,25 @@
+add interfaces IFC eth1 eth1
+set eth1 media-mode sfp
+set eth1 link-mode auto
+top
+add interfaces IFC eth1 802.1QP 90 eth1_dati
+set interfaces eth1_dati ip address  <ip/mask>
+set interfaces eth1_dati ip defaultrouter <ip route>
+!
+add ip route default <ip route>
+top
+system password ADMIN <empty> entity entity
+
+
+in caso il link rimanga down, forzare l'eth1 in 1000-full-noaneg in quanto lato M2F l'interfaccia potrebbe avere la negoziazione disabilitata
+
+PER XV921 SI USA ETH0
+PER XG9520 SI USA ETH3
+PER XV8800 SI USA ETH1
+
+
+
+
+
+
+

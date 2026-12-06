@@ -1,0 +1,60 @@
+##################### SHDSL ULL (2/4M) ############################
+#------------------Configurazione comune a tutti------------------------------
+set workmode slot <slot-id> shdsl atm
+#
+#
+#------------------Configurazione SHDSL ULL 2 Mbps-----------------------
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+shutdown 
+shdsl annex b
+shdsl line-probing enable
+shdsl capability g-shdsl
+shdsl rate auto
+undo shutdown 
+#
+#---------Configurazione SHDSL ULL 4 Mbps -------------------------------
+interface ATM<SLOT>/0/1
+shutdown 
+#
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+shutdown 
+shdsl bind m-pair 2
+shdsl annex b
+shdsl line-probing disable
+shdsl capability g-shdsl
+shdsl rate maximum 2048
+shdsl rate minimum 2048
+undo shutdown 
+#
+interface ATM<SLOT>/0/1
+undo shutdown 
+#
+#------------------Configurazione comune a tutti------------------------------
+#
+interface ATM<SLOT>/0/2
+shutdown
+#
+interface ATM<SLOT>/0/3
+shutdown
+#
+interface Virtual-Ethernet0/0/100
+description Collegamento WAN ADSL <ULL/WS> ID <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+interface ATM<SLOT>/0/0.100 p2p
+description Collegamento WAN SHDSL <ULL/WS> ID <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+statistic enable inbound
+statistic enable outbound
+pvc 8/35
+service ubr <PCR UP>
+map bridge Virtual-Ethernet0/0/100
+encapsulation aal5snap
+#

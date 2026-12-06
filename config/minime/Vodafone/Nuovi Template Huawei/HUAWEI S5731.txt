@@ -1,0 +1,405 @@
+########  vedi procedura abilitazione sicurezza #######
+<0705LCCPE1>
+<0705LCCPE1>di curr
+!Software Version V200R022C00SPC500
+#
+sysname 0705LCCPE1
+#
+super password level 3 cipher %$%$En:>Vm|_{84bs6+/h-PViSe2zgIK:~l@PB/E(<T^;>@!Se5i%$%$
+#
+info-center source default channel 2 log level notification trap level notification
+info-center loghost source Vlanif1035
+info-center loghost 91.80.37.6
+info-center loghost 91.80.37.26
+#
+vlan batch 1035 1050 to 1100
+#
+loopback-detect auto disable
+#
+stp disable
+#
+undo authentication unified-mode
+#
+set service-mode enhanced
+#
+ping mac enable
+cfm enable
+#
+set flow-stat interval 10                 
+#
+undo lldp enable
+#
+http server-source all-interface
+#
+undo management-port isolate enable
+undo management-plane isolate enable
+#
+clock timezone ITALY add 01:00:00
+#
+clock daylight-saving-time ITALY repeating 03:00 last Sun Mar 03:00 last Sun Oct 01:00 2000 2037
+#
+ecmp local-preference disable
+#
+route low-priority enable
+#
+undo cpu-defend host-car enable
+#
+undo pki key enhance enable
+#
+diffserv domain default
+#
+radius-server template default
+#                                         
+hwtacacs-server template vdf
+ hwtacacs-server authentication 91.80.37.13
+ hwtacacs-server authentication 91.80.37.167 secondary
+ hwtacacs-server authorization 91.80.37.13
+ hwtacacs-server authorization 91.80.37.167 secondary
+ hwtacacs-server accounting 91.80.37.13
+ hwtacacs-server accounting 91.80.37.167 secondary
+ hwtacacs-server source-ip 1.11.180.64
+ hwtacacs-server shared-key cipher %^%#Wv-(;*ev3*G2A8#eD4+'!hc$*n}q|:/i~LDK_0JW%^%#
+ undo hwtacacs-server user-name domain-included
+#
+pki realm default
+#
+acl number 2097
+ rule 0 permit source 91.80.33.3 0
+ rule 5 permit source 91.80.33.4 0
+ rule 10 permit source 91.80.33.11 0
+ rule 15 permit source 91.80.33.12 0
+ rule 20 permit source 91.80.33.13 0
+ rule 25 permit source 91.80.33.14 0
+ rule 30 permit source 91.80.33.28 0
+ rule 35 permit source 91.80.33.29 0
+ rule 40 permit source 91.80.33.30 0
+ rule 45 permit source 91.80.33.31 0      
+ rule 50 permit source 91.80.39.72 0
+ rule 55 permit source 91.80.39.73 0
+ rule 60 permit source 91.80.32.25 0
+ rule 65 permit source 91.80.32.26 0
+ rule 70 permit source 91.80.37.4 0
+ rule 75 permit source 91.80.37.5 0
+ rule 80 permit source 91.80.37.6 0
+ rule 81 permit source 91.80.37.26 0
+ rule 85 permit source 91.80.37.164 0
+ rule 90 permit source 91.80.37.165 0
+ rule 95 permit source 91.80.37.166 0
+ rule 96 permit source 91.80.37.172 0
+ rule 110 permit source 91.80.33.74 0
+ rule 115 permit source 91.80.34.74 0
+ rule 120 permit source 91.80.33.15 0
+ rule 125 permit source 91.80.34.15 0
+acl number 2098
+ rule 0 permit source 91.80.33.11 0
+ rule 5 permit source 91.80.33.12 0
+ rule 10 permit source 91.80.33.13 0
+ rule 15 permit source 91.80.33.14 0
+ rule 20 permit source 91.80.33.28 0
+ rule 25 permit source 91.80.33.29 0
+ rule 30 permit source 91.80.33.30 0      
+ rule 35 permit source 91.80.33.31 0
+ rule 40 permit source 91.80.39.72 0
+ rule 45 permit source 91.80.39.73 0
+ rule 50 permit source 91.80.32.25 0
+ rule 55 permit source 91.80.32.26 0
+ rule 60 permit source 91.80.37.4 0
+ rule 65 permit source 91.80.37.5 0
+ rule 70 permit source 91.80.37.6 0
+ rule 71 permit source 91.80.37.26 0
+ rule 75 permit source 91.80.37.164 0
+ rule 80 permit source 91.80.37.165 0
+ rule 85 permit source 91.80.37.166 0
+ rule 86 permit source 91.80.37.172 0
+ rule 110 permit source 91.80.33.74 0
+ rule 115 permit source 91.80.34.74 0
+ rule 120 permit source 91.80.33.15 0
+ rule 125 permit source 91.80.34.15 0
+ rule 130 permit source 91.80.37.24 0
+ rule 140 permit source 91.80.37.25 0
+ rule 150 permit source 91.80.37.170 0
+ rule 160 permit source 91.80.37.171 0
+acl number 2099
+ rule 0 permit source 91.80.35.139 0
+ rule 5 permit source 91.80.35.171 0      
+ rule 10 deny
+#
+traffic classifier VLAN1035 operator or
+ if-match vlan-id 1035
+traffic classifier VLAN1050 operator or
+ if-match vlan-id 1050
+#
+traffic behavior MGMT
+ remark dscp af41
+ car cir 150 pir 150 cbs 18750 pbs 18750 mode color-blind green pass yellow pass red discard
+traffic behavior VLAN1050
+ statistic enable
+ car cir 947000 pir 1000000 cbs 118375000 pbs 125000000 mode color-blind green pass yellow pass red discard
+ remark 8021p 3
+#
+traffic policy traffic_policy match-order config
+ classifier VLAN1035 behavior MGMT
+ classifier VLAN1050 behavior VLAN1050
+#
+drop-profile default
+#
+vlan 1035
+ name MGMT
+ management-vlan                          
+#
+aaa
+ authentication-scheme default
+  authentication-mode local
+ authentication-scheme radius
+  authentication-mode radius
+ authentication-scheme vdf
+  authentication-mode hwtacacs local
+ authorization-scheme default
+  authorization-mode local
+ authorization-scheme vdf
+  authorization-mode hwtacacs local
+  authorization-cmd 3 hwtacacs local
+ accounting-scheme default
+  accounting-mode none
+ accounting-scheme vdf
+  accounting-mode hwtacacs
+  accounting start-fail online
+ domain default
+  authentication-scheme default
+  accounting-scheme default
+  radius-server default
+ domain default_admin
+  authentication-scheme default           
+  accounting-scheme default
+ domain vodafone.it
+  authentication-scheme vdf
+  accounting-scheme vdf
+  authorization-scheme vdf
+  radius-server default
+  hwtacacs-server vdf
+ local-user ato password irreversible-cipher $1c$'qs&4AF~r!$iF,7IAVI)'kiW'H.<"K40O#UT$wv9Y/HD$VO=fk!$
+ local-user ato privilege level 15
+ local-user ato service-type terminal ssh
+#
+ntp-service server disable
+ntp-service ipv6 server disable
+ntp-service authentication enable
+ntp-service source-interface Vlanif1035
+ntp-service access peer 2099
+ntp-service authentication-keyid 1 authentication-mode md5 cipher %^%#k$>|;{k6S;AQ<!&NKubNghE(GqS&p<zcGgJ%']>3%^%#
+ntp-service reliable authentication-keyid 1
+ntp-service unicast-server 91.80.35.139 authentication-keyid 1 preference
+ntp-service unicast-server 91.80.35.171 authentication-keyid 1
+#
+interface Vlanif1
+ shutdown
+#                                         
+interface Vlanif1035
+ description *** Management ***
+ ip address 1.11.180.64 255.255.240.0
+ undo icmp host-unreachable send
+#
+interface MEth0/0/1
+#
+interface GigabitEthernet0/0/1
+ undo negotiation auto
+ description *** WAN ***
+ set flow-stat interval 10
+ port link-type hybrid
+ port hybrid tagged vlan 1035 1050 to 1100
+ traffic-policy traffic_policy outbound
+#
+interface GigabitEthernet0/0/2
+#
+interface GigabitEthernet0/0/3
+ description *** LAN ***
+ port link-type hybrid
+ qinq vlan-translation enable
+ undo port hybrid vlan 1
+ port hybrid untagged vlan 2 to 4094
+ port vlan-stacking vlan 2 to 4094 stack-vlan 1050
+#
+interface GigabitEthernet0/0/4
+#
+interface GigabitEthernet0/0/5
+#
+interface GigabitEthernet0/0/6
+#
+interface GigabitEthernet0/0/7
+#
+interface GigabitEthernet0/0/8
+#
+interface GigabitEthernet0/0/9
+#
+interface GigabitEthernet0/0/10
+#
+interface GigabitEthernet0/0/11
+#
+interface GigabitEthernet0/0/12
+#
+interface GigabitEthernet0/0/13
+#
+interface GigabitEthernet0/0/14
+#
+interface GigabitEthernet0/0/15           
+#
+interface GigabitEthernet0/0/16
+#
+interface GigabitEthernet0/0/17
+#
+interface GigabitEthernet0/0/18
+#
+interface GigabitEthernet0/0/19
+#
+interface GigabitEthernet0/0/20
+#
+interface GigabitEthernet0/0/21
+#
+interface GigabitEthernet0/0/22
+#
+interface GigabitEthernet0/0/23
+#
+interface GigabitEthernet0/0/24
+#
+interface XGigabitEthernet0/0/1
+#
+interface XGigabitEthernet0/0/2
+#
+interface XGigabitEthernet0/0/3           
+#
+interface XGigabitEthernet0/0/4
+#
+interface NULL0
+#
+ip route-static 0.0.0.0 0.0.0.0 1.11.176.1
+ip route-static 91.80.37.26 255.255.255.255 1.11.176.1
+ip route-static 91.80.37.172 255.255.255.255 1.11.176.1
+#
+snmp-agent
+snmp-agent local-engineid 800007DB03C4D438E16200
+snmp-agent community read cipher %^%#B3^~JGK]\At{LT+eHAfHv>i>0qP_'/6Nj)+F<552,,YIX{67^G<OC%2,h:I>i;B_D(JW*::)1>D<VO[C%^%# acl 2097
+snmp-agent community complexity-check disable
+snmp-agent sys-info version all
+snmp-agent target-host trap address udp-domain 91.80.37.4 params securityname cipher %^%#x#@tY1OMrFW15}J4{.5.h9IlQeWU>2\rsAW\]Bs7%^%#
+snmp-agent target-host trap address udp-domain 91.80.37.5 params securityname cipher %^%#j/5$)p@QcGj&xLKk3`IG]qx{2n-Eh8N]QY~ne[[7%^%#
+snmp-agent trap source Vlanif1035
+snmp-agent trap enable
+undo snmp-agent trap enable feature-name ARP trap-name hwEthernetARPSpeedLimitAlarm
+undo snmp-agent trap enable feature-name ARP trap-name hwEthernetARPThresholdExceedAlarm
+undo snmp-agent trap enable feature-name ARP trap-name hwEthernetARPThresholdResumeAlarm
+undo snmp-agent trap enable feature-name SECURITYTRAP trap-name hwStrackUserInfo
+undo snmp-agent trap enable feature-name SECURITYTRAP trap-name hwStrackIfVlanInfo
+undo snmp-agent trap enable feature-name SECURITYTRAP trap-name hwARPSGatewayConflict
+undo snmp-agent trap enable feature-name SECURITYTRAP trap-name hwARPSEntryCheck
+undo snmp-agent trap enable feature-name SECURITYTRAP trap-name hwARPSPacketCheck
+undo snmp-agent trap enable feature-name SECURITYTRAP trap-name hwARPSDaiDropALarm
+undo snmp-agent trap enable feature-name SECURITYTRAP trap-name hwARPIfSpeedLimitALarm
+undo snmp-agent trap enable feature-name SECURITYTRAP trap-name hwICMPIfDropALarm
+undo snmp-agent protocol source-status all-interface
+snmp-agent protocol source-interface Vlanif1035
+undo snmp-agent protocol source-status ipv6 all-interface
+#
+ssh server compatible-ssh1x enable
+sftp server enable
+stelnet server enable
+ssh server-source -i Vlanif1035
+ssh server publickey ecc dsa rsa
+#
+rmon event 1 description ""CPU_rising"" trap CEM2_NNM owner null
+rmon event 2 description ""CPU_falling"" trap CEM2_NNM owner null
+rmon event 3 description ""Memory_rising"" trap CEM2_NNM owner null
+rmon event 4 description ""Memory_falling"" trap CEM2_NNM owner null
+#
+easy-operation dtls disable
+#
+capwap dtls psk %^%#;3;g(,-NB(pG6[L]!Gt>zl*dK~[05Up$k%QAwu03%^%#
+capwap dtls inter-controller psk %^%#;3;g(,-NB(pG6[L]!Gt>zl*dK~[05Up$k%QAwu03%^%#
+capwap dtls version1.0 enable
+capwap dtls cbc enable
+#
+nqa test-instance MGMT 1
+ test-type icmp
+ destination-address ipv4 1.11.176.1
+ frequency 35
+ interval seconds 2
+ timeout 2
+ probe-count 15
+ start now
+#
+user-interface con 0
+ authentication-mode aaa
+ idle-timeout 5 0
+user-interface vty 0 4
+ authentication-mode aaa
+ idle-timeout 5 0
+user-interface vty 16 20
+ protocol inbound telnet
+#
+wlan
+ traffic-profile name default
+ security-profile name default            
+ security-profile name default-wds
+ security-profile name default-mesh
+ ssid-profile name default
+ vap-profile name default
+ wds-profile name default
+ mesh-handover-profile name default
+ mesh-profile name default
+ regulatory-domain-profile name default
+  dca-channel 5g bandwidth 20mhz
+  dca-channel 6g bandwidth 20mhz
+ air-scan-profile name default
+ rrm-profile name default
+  antenna-mode omnidirection
+ radio-2g-profile name default
+ radio-5g-profile name default
+ wids-spoof-profile name default
+ wids-whitelist-profile name default
+ wids-profile name default
+ ap-system-profile name default
+ port-link-profile name default
+ wired-port-profile name default
+ ap-group name default
+ provision-ap
+#                                         
+ops
+#
+remote-unit
+#
+return
+<0705LCCPE1>                         
+<0705LCCPE1>di ver
+Huawei Versatile Routing Platform Software
+VRP (R) software, Version 5.170 (S5731 V200R022C00SPC500)
+Copyright (C) 2000-2022 HUAWEI TECH Co., Ltd.
+HUAWEI S5731-H24T4XC Routing Switch uptime is 0 week, 0 day, 0 hour, 13 minutes
+
+ES5D2T28C010 0(Master)  : uptime is 0 week, 0 day, 0 hour, 12 minutes
+DDR             Memory Size : 4096  M bytes
+FLASH Total     Memory Size : 1024  M bytes
+FLASH Available Memory Size : 739   M bytes
+Pcb           Version   : VER.A
+MAB           Version   : 0
+BootROM       Version   : 0000.0528
+BootLoad      Version   : 0216.0000
+CPLD          Version   : 0103 
+Software      Version   : VRP (R) Software, Version 5.170 (V200R022C00SPC500)
+FLASH         Version   : 0000.0000
+PWR1 information
+Pcb           Version   : PWR VER.D
+FAN1 information
+Pcb           Version   : NA
+FAN2 information
+Pcb           Version   : NA
+<0705LCCPE1>di esn+
+Error: File can't be found.
+<0705LCCPE1>di esn 
+ESN of slot 0: 1022C7086200
+<0705LCCPE1>di el 
+<0705LCCPE1>di esn ?
+            ^
+Error:Ambiguous command found at '^' position.
+<0705LCCPE1>di esn 
+ESN of slot 0: 1022C7086200
+<0705LCCPE1>
+<0705LCCPE1>

@@ -1,0 +1,28 @@
+Dati
+
+top
+set arp used-local-addr ifc-addr *
+add interfaces IFC eth1 eth1
+set interfaces eth1 description "Connessione verso FASTWEB"
+set eth1 link-mode 1000-full
+add interfaces IFC eth1 802.1QP 90 eth1_dati
+set interfaces eth1_dati description "Collegamento Dati alla rete Fastweb"
+set interfaces eth1_dati ip address <IP WAN CPE DATI>/<PREFIX LENGTH>
+set interfaces eth1_dati ip defaultrouter <IP WAN PE DATI>
+
+*QUESTO COMANDO RENDE EFFETTIVA LA RAGGIUNGIBILITA' IP SU CATENA MSAN ->AR901 ; INSERIRLO SEMPRE!
+
+Dati e Voce ( VoIP/IPCX )
+
+add interfaces IFC eth1 eth1
+set interfaces eth1 description "Connessione verso FASTWEB"
+set eth1 link-mode 1000-full
+add interfaces IFC eth1 802.1QP 90 eth1_dati
+set interfaces eth1_dati description "Collegamento Dati alla rete Fastweb"
+set interfaces eth1_dati ip address <IP WAN CPE DATI>/<PREFIX LENGTH>
+set interfaces eth1_dati ip defaultrouter <IP WAN PE DATI>
+add interfaces IFC eth1 802.1QP 45 eth1_voce
+set interfaces eth1_voce description "Collegamento Voce alla rete Fastweb"
+set interfaces eth1_voce ip address <IP WAN CPE VOCE>/<PREFIX LENGTH>
+set interfaces eth1_voce ip defaultrouter <IP WAN PE VOCE>
+

@@ -1,0 +1,57 @@
+------------------------------------- Comandi per XV8800 -------------------------------------
+
+top
+set ethX media-mode <cat5 | sfp> (1)
+set ethX link-mode 1000-full-noaneg
+
+----------------------------Comandi per XV9421, XV9422 e XG9520-WAX -------------------------------------
+
+top
+set ethX link-mode 1000-full-noaneg
+
+---------------------------------------- Configurazione comune ------------------------------------
+
+top
+add interfaces IFC ethX ethX
+top
+add interfaces IFC ethX 802.1QP <VLAN ID DATI> ethX_dati (2)
+set interfaces ethX_dati description WAN Dati MOA VF ID <TD Cliente> vs PE <PE
+HOSTNAME> <pr | bk>
+set interfaces ethX_dati ip address <IP WAN CPE DATI>/<PREFIX LENGTH>
+set interfaces ethX_dati ip defaultrouter <IP WAN PE DATI>
+set interfaces ethX_dati service-8021q priority 2 (3)
+
+---- per XV8800 ----
+
+X = 1 oppure 2
+-- per XV9421 4 e 8
+core --
+X = 0
+
+--- per XV9422 4, 8 e 16 core ---
+
+X = 6 oppure 7
+
+--- per XG9520-WAX ---
+
+X = 3 oppure
+X = 2 (solo in caso
+di XG9520-WAX
+equipaggiato con licenza Performance).
+
+(1) In quanto avente
+porte dual-purpose.
+Qualora sia richiesta l’attestazione in
+fibra impostare il
+parametro sfp
+
+(2) <VLAN ID DATI>
+è la C-Vlan:
+90 (Dati Internet)
+100 (Dati VPN)
+
+(3) Tale comando
+esegue il marking
+del traffico dati con
+cos 2
+

@@ -1,0 +1,512 @@
+{
+  "version": "2.0",
+  "description": "Catalogo unificato delle configurazioni minime Fastweb e Vodafone con mappatura reale delle porte WAN/LAN per ogni modello di modem (Huawei, Aethra, Cisco, ADB).",
+  "technologies": [
+    {
+      "id": "ftth_gpon_rj45",
+      "name": "FTTH / GPON (ONT Esterno RJ45)",
+      "fastweb_vlan": "90",
+      "vodafone_vlan": "1036",
+      "media": "copper",
+      "speed": "1000"
+    },
+    {
+      "id": "ftth_gpon_sfp",
+      "name": "FTTH / GPON (ONT Interno SFP)",
+      "fastweb_vlan": "90",
+      "vodafone_vlan": "1036",
+      "media": "fiber",
+      "speed": "1000"
+    },
+    {
+      "id": "ftth_xgspon_25_10g",
+      "name": "FTTH GPON 2.5G / XGSPON 10G (SFP+)",
+      "fastweb_vlan": "90",
+      "vodafone_vlan": "1036",
+      "media": "fiber",
+      "speed": "10G"
+    },
+    {
+      "id": "ftth_vula",
+      "name": "FTTH VULA / Semi-VULA / BS NGA",
+      "fastweb_vlan": "90",
+      "vodafone_vlan": "1036",
+      "media": "copper",
+      "speed": "1000"
+    },
+    {
+      "id": "eth_ngn_sdh",
+      "name": "Fibra Ethernet / FTTE / NGN / SDH / GEA",
+      "fastweb_vlan": "100",
+      "vodafone_vlan": "1036",
+      "media": "fiber",
+      "speed": "1000"
+    },
+    {
+      "id": "fttc_vdsl",
+      "name": "FTTC / VDSL2 / Vplus (Modem Integrato)",
+      "fastweb_vlan": "90",
+      "vodafone_vlan": "1036",
+      "media": "vdsl",
+      "speed": "auto"
+    },
+    {
+      "id": "adsl",
+      "name": "ADSL / ADSL2+ (ULL / Wholesale)",
+      "fastweb_vlan": "90",
+      "vodafone_vlan": "1036",
+      "media": "adsl",
+      "speed": "auto"
+    },
+    {
+      "id": "shdsl_efm",
+      "name": "SHDSL EFM (4M / 8M)",
+      "fastweb_vlan": "90",
+      "vodafone_vlan": "1036",
+      "media": "efm",
+      "speed": "auto"
+    },
+    {
+      "id": "shdsl_atm",
+      "name": "SHDSL ATM (2M / 4M)",
+      "fastweb_vlan": "100",
+      "vodafone_vlan": "1036",
+      "media": "atm",
+      "speed": "auto"
+    },
+    {
+      "id": "lte_4g_5g",
+      "name": "4G LTE / 5G (SIM Integrata / ODU Esterna)",
+      "fastweb_vlan": "90",
+      "vodafone_vlan": "1036",
+      "media": "lte",
+      "speed": "auto"
+    }
+  ],
+  "models": [
+    {
+      "id": "huawei_ar617vw",
+      "vendor": "Huawei",
+      "profile_id": "huawei_vrp",
+      "name": "Huawei AR617VW / AR617VW-LTE4EA",
+      "hardware_notes": "WAN: GE0/0/4 (Combo SFP/RJ45), GE0/0/5 (RJ45), Ethernet0/0/0 (VDSL2/ADSL), Cellular0/0/0 (LTE) • LAN: GE0/0/0-3 (Vlanif30 / Vlanif1)",
+      "has_combo_wan": true,
+      "lan_ports": ["Vlanif30", "Vlanif1", "GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/4", "GigabitEthernet0/0/5"],
+        "ftth_gpon_sfp": ["GigabitEthernet0/0/4"],
+        "ftth_xgspon_25_10g": ["GigabitEthernet0/0/4"],
+        "ftth_vula": ["GigabitEthernet0/0/4", "GigabitEthernet0/0/5"],
+        "eth_ngn_sdh": ["GigabitEthernet0/0/4", "GigabitEthernet0/0/5"],
+        "fttc_vdsl": ["Ethernet0/0/0"],
+        "adsl": ["Atm0/0/0"],
+        "shdsl_efm": ["Ethernet0/0/0"],
+        "shdsl_atm": ["Atm0/0/0"],
+        "lte_4g_5g": ["Cellular0/0/0"]
+      }
+    },
+    {
+      "id": "huawei_ar651",
+      "vendor": "Huawei",
+      "profile_id": "huawei_vrp",
+      "name": "Huawei AR651 / AR651W / AR657W",
+      "hardware_notes": "WAN: XGigabitEthernet0/0/0 (2.5G/10G SFP+), GE0/0/9 & GE0/0/8 (Combo SFP/RJ45), Eth0/0/0 (VDSL su AR657) • LAN: GE0/0/0-7 (Vlanif30)",
+      "has_combo_wan": true,
+      "lan_ports": ["Vlanif30", "Vlanif1", "GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/9", "GigabitEthernet0/0/8"],
+        "ftth_gpon_sfp": ["GigabitEthernet0/0/9", "GigabitEthernet0/0/8", "XGigabitEthernet0/0/0"],
+        "ftth_xgspon_25_10g": ["XGigabitEthernet0/0/0", "GigabitEthernet0/0/9"],
+        "ftth_vula": ["GigabitEthernet0/0/9", "XGigabitEthernet0/0/0"],
+        "eth_ngn_sdh": ["GigabitEthernet0/0/9", "GigabitEthernet0/0/8", "XGigabitEthernet0/0/0"],
+        "fttc_vdsl": ["Ethernet0/0/0"],
+        "adsl": ["Atm0/0/0"],
+        "shdsl_efm": ["Ethernet0/0/0"],
+        "shdsl_atm": ["Atm0/0/0"],
+        "lte_4g_5g": ["Cellular0/0/0"]
+      }
+    },
+    {
+      "id": "huawei_ar6120",
+      "vendor": "Huawei",
+      "profile_id": "huawei_vrp",
+      "name": "Huawei AR6120 / AR6121E",
+      "hardware_notes": "WAN: GE0/0/9 (RJ45), GE0/0/8 (Combo SFP/RJ45), XGigabitEthernet0/0/0 (10G SFP+), SIC Slot 1 (Eth1/0/0, Atm1/0/0) • LAN: GE0/0/0-7 (Vlanif30)",
+      "has_combo_wan": true,
+      "lan_ports": ["Vlanif30", "Vlanif1", "GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/9", "GigabitEthernet0/0/8"],
+        "ftth_gpon_sfp": ["GigabitEthernet0/0/8", "GigabitEthernet0/0/9"],
+        "ftth_xgspon_25_10g": ["XGigabitEthernet0/0/0", "GigabitEthernet0/0/8"],
+        "ftth_vula": ["GigabitEthernet0/0/9", "GigabitEthernet0/0/8"],
+        "eth_ngn_sdh": ["GigabitEthernet0/0/8", "GigabitEthernet0/0/9"],
+        "fttc_vdsl": ["Ethernet1/0/0", "Ethernet0/0/0"],
+        "adsl": ["Atm1/0/0", "Atm0/0/0"],
+        "shdsl_efm": ["Ethernet1/0/0"],
+        "shdsl_atm": ["Atm1/0/0"],
+        "lte_4g_5g": ["Cellular0/0/0", "Cellular1/0/0"]
+      }
+    },
+    {
+      "id": "huawei_ar6280",
+      "vendor": "Huawei",
+      "profile_id": "huawei_vrp",
+      "name": "Huawei AR6280 (SRU 10G Enterprise)",
+      "hardware_notes": "WAN: XGigabitEthernet0/0/0 / 0/0/10 (SFP+ 10G), GE0/0/0 (RJ45) • LAN: GE0/0/1-9 (Vlanif30 / Vlanif1)",
+      "has_combo_wan": false,
+      "lan_ports": ["Vlanif30", "Vlanif1", "GigabitEthernet0/0/1", "GigabitEthernet0/0/2"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+        "ftth_gpon_sfp": ["XGigabitEthernet0/0/0", "XGigabitEthernet0/0/10"],
+        "ftth_xgspon_25_10g": ["XGigabitEthernet0/0/0", "XGigabitEthernet0/0/10"],
+        "ftth_vula": ["GigabitEthernet0/0/0", "XGigabitEthernet0/0/0"],
+        "eth_ngn_sdh": ["XGigabitEthernet0/0/0", "XGigabitEthernet0/0/10", "GigabitEthernet0/0/0"],
+        "fttc_vdsl": ["Ethernet1/0/0"],
+        "adsl": ["Atm1/0/0"],
+        "shdsl_efm": ["Ethernet1/0/0"],
+        "shdsl_atm": ["Atm1/0/0"],
+        "lte_4g_5g": ["Cellular1/0/0"]
+      }
+    },
+    {
+      "id": "huawei_ar1220",
+      "vendor": "Huawei",
+      "profile_id": "huawei_vrp",
+      "name": "Huawei AR1220 / AR1220E / AR1220EVW",
+      "hardware_notes": "WAN: GE0/0/9 (Combo), GE0/0/8, GE0/0/0, SIC Slot 1 (Eth1/0/0, Atm1/0/0, Serial1/0/0) • LAN: GE0/0/0-7 (Vlanif30)",
+      "has_combo_wan": true,
+      "lan_ports": ["Vlanif30", "Vlanif1", "GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/9", "GigabitEthernet0/0/8", "GigabitEthernet0/0/0"],
+        "ftth_gpon_sfp": ["GigabitEthernet0/0/9", "GigabitEthernet0/0/8"],
+        "ftth_xgspon_25_10g": ["GigabitEthernet0/0/9"],
+        "ftth_vula": ["GigabitEthernet0/0/9", "GigabitEthernet0/0/8"],
+        "eth_ngn_sdh": ["GigabitEthernet0/0/9", "GigabitEthernet0/0/8", "GigabitEthernet0/0/0"],
+        "fttc_vdsl": ["Ethernet0/0/0", "Ethernet1/0/0"],
+        "adsl": ["Atm0/0/0", "Atm1/0/0"],
+        "shdsl_efm": ["Ethernet0/0/4", "Ethernet1/0/0"],
+        "shdsl_atm": ["Atm1/0/0", "Atm2/0/0"],
+        "lte_4g_5g": ["Cellular0/0/0"]
+      }
+    },
+    {
+      "id": "huawei_ar2220",
+      "vendor": "Huawei",
+      "profile_id": "huawei_vrp",
+      "name": "Huawei AR2220 / AR2220E",
+      "hardware_notes": "WAN: GE0/0/0-2 (Combo SFP/RJ45), SIC/WSIC SHDSL/EFM (Eth0/0/4, Eth1/0/0, Atm2/0/0, Atm5/0/0) • LAN: GE4/0/1 / GE0/0/1 (Vlanif30)",
+      "has_combo_wan": true,
+      "lan_ports": ["Vlanif30", "GigabitEthernet4/0/1", "GigabitEthernet0/0/1", "Vlanif1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+        "ftth_gpon_sfp": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+        "ftth_xgspon_25_10g": ["GigabitEthernet0/0/0"],
+        "ftth_vula": ["GigabitEthernet0/0/0"],
+        "eth_ngn_sdh": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+        "fttc_vdsl": ["Ethernet1/0/0"],
+        "adsl": ["Atm1/0/0"],
+        "shdsl_efm": ["Ethernet0/0/4", "Ethernet1/0/0"],
+        "shdsl_atm": ["Atm2/0/0", "Atm5/0/0"],
+        "lte_4g_5g": ["Cellular1/0/0"]
+      }
+    },
+    {
+      "id": "huawei_ar129_169",
+      "vendor": "Huawei",
+      "profile_id": "huawei_vrp",
+      "name": "Huawei AR129 / AR169F / AR169EGW-L",
+      "hardware_notes": "WAN: GE0/0/4 (SFP/RJ45), Eth0/0/0 (VDSL2), Atm0/0/0 (ADSL), Cellular0/0/0 (LTE) • LAN: GE0/0/0-3 (Vlanif30 / Vlanif1)",
+      "has_combo_wan": true,
+      "lan_ports": ["Vlanif30", "Vlanif1", "GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/4", "GigabitEthernet0/0/0"],
+        "ftth_gpon_sfp": ["GigabitEthernet0/0/4"],
+        "ftth_xgspon_25_10g": ["GigabitEthernet0/0/4"],
+        "ftth_vula": ["GigabitEthernet0/0/4"],
+        "eth_ngn_sdh": ["GigabitEthernet0/0/4"],
+        "fttc_vdsl": ["Ethernet0/0/0"],
+        "adsl": ["Atm0/0/0"],
+        "shdsl_efm": ["Ethernet0/0/0"],
+        "shdsl_atm": ["Atm0/0/0"],
+        "lte_4g_5g": ["Cellular0/0/0"]
+      }
+    },
+    {
+      "id": "aethra_bg85xx",
+      "vendor": "Aethra",
+      "profile_id": "aethra_atos",
+      "name": "Aethra BG8542 / BG8544 / BG8520 / BG8500",
+      "hardware_notes": "WAN: eth1 (Combo GbE RJ45/SFP), ptm0 (VDSL2 35b/Vplus), atm0 (ADSL) • LAN: lan_dati (eth0-1..4)",
+      "dpa_wan_ports": [],
+      "supports_media_mode": true,
+      "lan_ports": ["lan_dati", "eth0", "eth0-1", "eth0-3"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth1"],
+        "ftth_gpon_sfp": ["eth1"],
+        "ftth_xgspon_25_10g": ["eth1"],
+        "ftth_vula": ["eth1"],
+        "eth_ngn_sdh": ["eth1"],
+        "fttc_vdsl": ["ptm0"],
+        "adsl": ["atm0"],
+        "shdsl_efm": ["ptm1", "eth1"],
+        "shdsl_atm": ["atm0"],
+        "lte_4g_5g": ["eth1"]
+      }
+    },
+    {
+      "id": "aethra_sv6044",
+      "vendor": "Aethra",
+      "profile_id": "aethra_atos",
+      "name": "Aethra SV6044 (ES/EM/EVX) / SV6000",
+      "hardware_notes": "WAN: eth1 (Combo GbE RJ45/SFP), ptm0 (VDSL2), ptm1 (SHDSL EFM), atm0 (SHDSL/ADSL ATM) • LAN: lan_dati (eth0-1..4)",
+      "dpa_wan_ports": [],
+      "supports_media_mode": true,
+      "lan_ports": ["lan_dati", "eth0", "eth0-1", "eth0-3"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth1"],
+        "ftth_gpon_sfp": ["eth1"],
+        "ftth_xgspon_25_10g": ["eth1"],
+        "ftth_vula": ["eth1"],
+        "eth_ngn_sdh": ["eth1"],
+        "fttc_vdsl": ["ptm0"],
+        "adsl": ["atm0"],
+        "shdsl_efm": ["ptm1"],
+        "shdsl_atm": ["atm0"],
+        "lte_4g_5g": ["eth1"]
+      }
+    },
+    {
+      "id": "aethra_bg7520",
+      "vendor": "Aethra",
+      "profile_id": "aethra_atos",
+      "name": "Aethra BG7520",
+      "hardware_notes": "WAN: eth1 (GbE WAN), ptm0 (VDSL2), atm0 (ADSL) • LAN: lan_dati (eth0)",
+      "dpa_wan_ports": [],
+      "supports_media_mode": false,
+      "lan_ports": ["lan_dati", "eth0"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth1"],
+        "ftth_gpon_sfp": ["eth1"],
+        "ftth_xgspon_25_10g": ["eth1"],
+        "ftth_vula": ["eth1"],
+        "eth_ngn_sdh": ["eth1"],
+        "fttc_vdsl": ["ptm0"],
+        "adsl": ["atm0"],
+        "shdsl_efm": ["eth1"],
+        "shdsl_atm": ["atm0"],
+        "lte_4g_5g": ["eth1"]
+      }
+    },
+    {
+      "id": "aethra_xv8800",
+      "vendor": "Aethra",
+      "profile_id": "aethra_atos",
+      "name": "Aethra XV8800 / XV8800+",
+      "hardware_notes": "WAN: eth1 / eth2 (SFP/RJ45), ptm1 (SHDSL EFM), atm0 (SHDSL ATM) • LAN: lan_dati (eth0-1..4)",
+      "dpa_wan_ports": [],
+      "supports_media_mode": true,
+      "lan_ports": ["lan_dati", "eth0", "eth0-1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth1", "eth2"],
+        "ftth_gpon_sfp": ["eth1", "eth2"],
+        "ftth_xgspon_25_10g": ["eth1", "eth2"],
+        "ftth_vula": ["eth1", "eth2"],
+        "eth_ngn_sdh": ["eth1", "eth2"],
+        "fttc_vdsl": ["ptm0"],
+        "adsl": ["atm0"],
+        "shdsl_efm": ["ptm1"],
+        "shdsl_atm": ["atm0"],
+        "lte_4g_5g": ["eth1"]
+      }
+    },
+    {
+      "id": "aethra_xv9422",
+      "vendor": "Aethra",
+      "profile_id": "aethra_atos",
+      "name": "Aethra XV9421 / XV9422 (8 / 16-core - 10G uCPE)",
+      "hardware_notes": "WAN SFP+ 10G/2.5G: eth4 o eth5 (risolve 'ethX' dei template Fastweb!) • LAN: lan_dati (eth0-1..4 / eth0)",
+      "dpa_wan_ports": [],
+      "supports_media_mode": false,
+      "supports_10g_link_mode": true,
+      "lan_ports": ["lan_dati", "eth0", "eth0-1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth4", "eth5", "eth1"],
+        "ftth_gpon_sfp": ["eth4", "eth5"],
+        "ftth_xgspon_25_10g": ["eth4", "eth5"],
+        "ftth_vula": ["eth4", "eth5"],
+        "eth_ngn_sdh": ["eth4", "eth5"],
+        "fttc_vdsl": ["eth4"],
+        "adsl": ["eth4"],
+        "shdsl_efm": ["eth4"],
+        "shdsl_atm": ["eth4"],
+        "lte_4g_5g": ["eth4", "eth5"]
+      }
+    },
+    {
+      "id": "aethra_xv9440",
+      "vendor": "Aethra",
+      "profile_id": "aethra_atos",
+      "name": "Aethra XV9440 (Enterprise 4x SFP+ 10G)",
+      "hardware_notes": "WAN SFP+ 10G: eth5, eth6 o eth7 (risolve 'ethX' dei template Fastweb!) • LAN: lan_dati (eth0 / eth1)",
+      "dpa_wan_ports": [],
+      "supports_media_mode": false,
+      "supports_10g_link_mode": true,
+      "lan_ports": ["lan_dati", "eth0", "eth1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth5", "eth6", "eth7"],
+        "ftth_gpon_sfp": ["eth5", "eth6", "eth7"],
+        "ftth_xgspon_25_10g": ["eth5", "eth6", "eth7"],
+        "ftth_vula": ["eth5", "eth6", "eth7"],
+        "eth_ngn_sdh": ["eth5", "eth6", "eth7"],
+        "fttc_vdsl": ["eth5"],
+        "adsl": ["eth5"],
+        "shdsl_efm": ["eth5"],
+        "shdsl_atm": ["eth5"],
+        "lte_4g_5g": ["eth5"]
+      }
+    },
+    {
+      "id": "aethra_xg9520",
+      "vendor": "Aethra",
+      "profile_id": "aethra_atos",
+      "name": "Aethra XG9520 / XG9520-WAX (2.5G / 10G + Wi-Fi 6)",
+      "hardware_notes": "WAN: eth1 (SFP+ 10G), eth3 (GPON 2.5G con DPA mode wan), eth0-4 (VULA FTTH con DPA mode wan) • LAN: lan_dati (eth0-1..3)",
+      "dpa_wan_ports": ["eth3", "eth0-4"],
+      "supports_media_mode": false,
+      "supports_10g_link_mode": true,
+      "lan_ports": ["lan_dati", "eth0-1", "eth0-2", "eth0"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth1", "eth3", "eth0-4"],
+        "ftth_gpon_sfp": ["eth1", "eth3"],
+        "ftth_xgspon_25_10g": ["eth1", "eth3"],
+        "ftth_vula": ["eth0-4", "eth1", "eth3"],
+        "eth_ngn_sdh": ["eth1", "eth3"],
+        "fttc_vdsl": ["eth1"],
+        "adsl": ["eth1"],
+        "shdsl_efm": ["eth1"],
+        "shdsl_atm": ["eth1"],
+        "lte_4g_5g": ["eth1", "eth3"]
+      }
+    },
+    {
+      "id": "cisco_isr43xx",
+      "vendor": "Cisco",
+      "profile_id": "cisco_ios",
+      "name": "Cisco ISR 4321 / 4331 / 4351",
+      "hardware_notes": "WAN: Gi0/0/0 (RJ45/SFP), Gi0/0/1, Eth0/2/0 (NIM VDSL2/EFM), ATM0/2/0 (ADSL) • LAN: Gi0/0/1 / Gi0/0/0 / Vlan1",
+      "lan_ports": ["GigabitEthernet0/0/1", "GigabitEthernet0/0/0", "Vlan1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+        "ftth_gpon_sfp": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/2"],
+        "ftth_xgspon_25_10g": ["GigabitEthernet0/0/0"],
+        "ftth_vula": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+        "eth_ngn_sdh": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/2"],
+        "fttc_vdsl": ["Ethernet0/2/0"],
+        "adsl": ["ATM0/2/0"],
+        "shdsl_efm": ["Ethernet0/2/0"],
+        "shdsl_atm": ["ATM0/2/0"],
+        "lte_4g_5g": ["Cellular0/2/0"]
+      }
+    },
+    {
+      "id": "cisco_c1111",
+      "vendor": "Cisco",
+      "profile_id": "cisco_ios",
+      "name": "Cisco ISR 1100 (C1111 / C1117)",
+      "hardware_notes": "WAN: Gi0/0/0 (Combo RJ45/SFP), Gi0/0/1, Eth0/3/0 (VDSL su C1117), Cellular0/2/0 (LTE) • LAN: Vlan1 (Gi0/1/0-7)",
+      "lan_ports": ["Vlan1", "GigabitEthernet0/1/0", "GigabitEthernet0/0/1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+        "ftth_gpon_sfp": ["GigabitEthernet0/0/0"],
+        "ftth_xgspon_25_10g": ["GigabitEthernet0/0/0"],
+        "ftth_vula": ["GigabitEthernet0/0/0"],
+        "eth_ngn_sdh": ["GigabitEthernet0/0/0"],
+        "fttc_vdsl": ["Ethernet0/3/0"],
+        "adsl": ["ATM0/3/0"],
+        "shdsl_efm": ["Ethernet0/3/0"],
+        "shdsl_atm": ["ATM0/3/0"],
+        "lte_4g_5g": ["Cellular0/2/0"]
+      }
+    },
+    {
+      "id": "cisco_asr920",
+      "vendor": "Cisco",
+      "profile_id": "cisco_ios",
+      "name": "Cisco ASR 920 (Fibra 1G / 10G Carrier)",
+      "hardware_notes": "WAN: TenGigabitEthernet0/0/2 / 0/0/12 (SFP+ 10G), Gi0/0/0-1 (1G) • LAN: Gi0/0/1 / BDI30",
+      "lan_ports": ["GigabitEthernet0/0/1", "BDI30", "GigabitEthernet0/0/0"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
+        "ftth_gpon_sfp": ["TenGigabitEthernet0/0/2", "GigabitEthernet0/0/0"],
+        "ftth_xgspon_25_10g": ["TenGigabitEthernet0/0/2", "TenGigabitEthernet0/0/12"],
+        "ftth_vula": ["GigabitEthernet0/0/0", "TenGigabitEthernet0/0/2"],
+        "eth_ngn_sdh": ["TenGigabitEthernet0/0/2", "GigabitEthernet0/0/0"],
+        "fttc_vdsl": ["GigabitEthernet0/0/0"],
+        "adsl": ["GigabitEthernet0/0/0"],
+        "shdsl_efm": ["GigabitEthernet0/0/0"],
+        "shdsl_atm": ["GigabitEthernet0/0/0"],
+        "lte_4g_5g": ["GigabitEthernet0/0/0"]
+      }
+    },
+    {
+      "id": "adb_vmb8802",
+      "vendor": "ADB",
+      "profile_id": "adb_router",
+      "name": "ADB VM B8802 (Wi-Fi 7 / 2.5G — Firmware .sig)",
+      "hardware_notes": "WAN: eth0 / eth4 (FTTH/FWA 2.5G), ptm0 (FTTC VDSL2) • LAN: Bridge0 (2x 2.5G + 2x 1G) • IP default: 192.168.1.1 / 192.168.1.254 • Firmware: .sig via WebGUI",
+      "lan_ports": ["Bridge0", "eth1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth0", "eth4"],
+        "ftth_gpon_sfp": ["eth0", "eth4"],
+        "ftth_xgspon_25_10g": ["eth0", "eth4"],
+        "ftth_vula": ["eth0", "eth4"],
+        "eth_ngn_sdh": ["eth0", "eth4"],
+        "fttc_vdsl": ["ptm0"],
+        "adsl": ["atm0"],
+        "shdsl_efm": ["eth0"],
+        "shdsl_atm": ["atm0"],
+        "lte_4g_5g": ["eth0", "eth4"]
+      }
+    },
+    {
+      "id": "adb_epicentro",
+      "vendor": "ADB",
+      "profile_id": "adb_router",
+      "name": "ADB VV / VX / VSG (epiCentro CLI)",
+      "hardware_notes": "WAN: eth0 / eth4 (Ethernet/FTTH), ptm0 (VDSL2) • LAN: Bridge0 (eth1-3)",
+      "lan_ports": ["Bridge0", "eth1"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth0", "eth4"],
+        "ftth_gpon_sfp": ["eth0"],
+        "ftth_xgspon_25_10g": ["eth0"],
+        "ftth_vula": ["eth0", "eth4"],
+        "eth_ngn_sdh": ["eth0"],
+        "fttc_vdsl": ["ptm0"],
+        "adsl": ["atm0"],
+        "shdsl_efm": ["eth0"],
+        "shdsl_atm": ["atm0"],
+        "lte_4g_5g": ["eth0"]
+      }
+    },
+    {
+      "id": "tiesse_imola",
+      "vendor": "Tiesse Imola",
+      "profile_id": "tiesse_imola",
+      "name": "Tiesse Imola 0220 / 0240 / 2210 / 3220 / 4220 / 4240 (TIM)",
+      "hardware_notes": "WAN: eth0 (FTTO / Ethernet 802.1q), vdsl0 (FTTC VDSL2), gprs0 (LTE/UMTS USIM) • LAN: eth1 / br0 • Login default: root / tiesseadm",
+      "lan_ports": ["eth1", "br0", "eth0"],
+      "wan_ports": {
+        "ftth_gpon_rj45": ["eth0"],
+        "ftth_gpon_sfp": ["eth0"],
+        "ftth_xgspon_25_10g": ["eth0"],
+        "ftth_vula": ["eth0"],
+        "eth_ngn_sdh": ["eth0"],
+        "fttc_vdsl": ["vdsl0"],
+        "adsl": ["vdsl0"],
+        "shdsl_efm": ["eth0"],
+        "shdsl_atm": ["eth0"],
+        "lte_4g_5g": ["gprs0"]
+      }
+    }
+  ]
+}

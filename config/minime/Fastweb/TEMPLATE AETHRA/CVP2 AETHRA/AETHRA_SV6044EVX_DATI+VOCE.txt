@@ -1,0 +1,47 @@
+
+**PARTE DATI***
+set system name mi-cpe-agrif-58
+set system timesync local-ip-address 172.10.12.253
+add fr port serial0 frame-relay
+set fr frame-relay lmi type ANSI
+add fr dlci frame-relay 100
+set fr dlci100 dlci 100
+set fr dlci100 cir 1280
+set fr dlci100 bc 65535
+add interfaces IFC dlci100
+set interfaces dlci100 ip address 172.10.12.253/30
+set interfaces dlci100 ip remote-address 172.10.12.254
+add ip route 0.0.0.0 0.0.0.0 172.10.12.254
+
+
+**PARTE VOCE***
+add fr dlci frame-relay 65
+set fr dlci65 dlci 65
+set fr dlci65 cir 600
+set fr dlci65 bc 65535
+add interfaces IFC dlci65 dlci65
+set interfaces dlci65 ip address 93.52.93.29/25
+set interfaces dlci65 ip remote-address 93.52.93.1
+
+**VERIFICARE QUELLI AL SEGUITO**
+
+top
+system password ADMIN <empty> entity entity
+top
+aaa 
+add profile radiusauth
+top
+aaa radiusauth
+add 10.0.120.120 residenziale 1814
+add 10.0.120.121 residenziale 1814
+top
+aaa
+set local-ip-address (router)
+top
+set system aaa-profile radiusauth
+add interfaces ifc eth0
+set interfaces eth0 ip address 192.168.1.1
+set interfaces eth0 ip netmask 255.255.255.0
+add ip route default 172.10.12.254
+set arp used-local-addr ifc-addr 
+

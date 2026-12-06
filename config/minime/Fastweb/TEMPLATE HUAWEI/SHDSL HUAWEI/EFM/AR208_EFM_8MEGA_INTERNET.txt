@@ -1,0 +1,43 @@
+#
+set workmode slot 0 shdsl ptm
+**UNA VOLTA DATO QUESTO COMANDO E RIAVVIATO IL ROUTER, CREERA' NUOVE SUBINTERFACE IL COMANDO STESSO (ESSENDO DALLA 0 ALLE 7 IMPEGNATE PER LA LAN, LUI CREERA' 
+ DALLA 8 ALLA 11 SU CUI NOI DOVREMO ANDARE AD APPLICARE I SUCCESSIVI COMANDI. 
+ PER OGNI TIPO DI CPE VERIFICARE SEMPRE IL CONTROLLER QUALI NUOVE INTERFACCE TI CREA DA UTILIZZARE**
+
+interface Ethernet0/0/8
+shutdown
+interface Ethernet0/0/9
+shutdown
+interface Ethernet0/0/10
+shutdown
+interface Ethernet0/0/11
+shutdown
+interface Ethernet0/0/8
+shdsl bind efm 4
+interface Ethernet0/0/8
+undo shutdown 
+interface Ethernet0/0/9
+undo shutdown
+interface Ethernet0/0/10
+undo shutdown
+interface Ethernet0/0/11
+undo shutdown
+#
+interface Ethernet0/0/8
+set flow-stat interval 30
+#
+interface Ethernet0/0/8.100
+set flow-stat interval 30
+dot1q termination vid 100
+ip address 172.16.1.229 255.255.255.252
+#aaa
+local-user original password cipher entity privilege level 15
+local-user original ftp-directory flash:
+local-user original service-type ftp telnet terminal ssh
+#user-interface maximum-vty 15
+user-interface vty0 14
+idle-timeout 5 0
+authentication-mode aaa
+user privilege level 15
+protocol inbound telnet
+#

@@ -1,0 +1,32 @@
+top
+add aaa PROFILE LOCAL 
+add aaa RAC-ACCOUNT backup ato atopasswd ADMIN any 
+add aaa RAC-ACCOUNT backup ati atopasswd ADMIN any 
+set aaa local account-group backup
+set system name muletto
+set system aaa-profile LOCAL
+set system scroll-line 0
+set system privilege-map privilege-level-5 privilege5
+set wlan0 RF-mode b-g-n
+set wlan0 ssid ATOS-NT:wlan0
+set wlan0 nick ATOS-NT:wlan0-NICK
+set wlan1 RF-mode ac-an
+set wlan1 ssid ATOS-NT:wlan1
+set wlan1 nick ATOS-NT:wlan1-NICK
+set wlan1 chan-width 80
+add interfaces IFC ptm0 802.1QP 1035 vcc1 
+add interfaces IFC ptm0 802.1QP 1036 vcc2 
+add classifier-map 111 1 deny tcp any router anyport equ telnet 
+add classifier-map 111 2 deny tcp any router anyport equ 22 
+add classifier-map 111 3 deny udp any router anyport range 5060 5061 
+add classifier-map 111 4 deny tcp any router anyport range 5060 5061 
+add classifier-map 111 5 deny udp any router anyport equ dns 
+add classifier-map 111 6 permit anyprot any any 
+set interfaces eth0 ip address 192.168.1.1/24
+set interfaces vcc1 ip address  <IP_ADD_WAN_VOCE > /17
+set interfaces vcc1 ip defaultrouter <IP_ADD_BNG_VOCE>
+set interfaces vcc2 ip address <IP_ADD_WAN_DATI> /25
+set interfaces vcc2 ip defaultrouter <IP_ADD_BNG_DATI>
+
+add ip route 0.0.0.0 0.0.0.0  <IP_ADD_BNG_VOCE>  
+add firewall PACKET-FILTER 111 IFC vcc2 IN 

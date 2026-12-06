@@ -1,0 +1,53 @@
+conf basic lte 617
+
+system-view
+
+apn profile default-apn 
+apn defaultdc.fastweb.it
+#
+apn profile DATA-PROFILE 
+user name mi-cpe-code1-61@m2mpublish password cipher nrPeNYRqYe authentication-mode chap
+apn aziende.fastweb.it
+#
+interface Cellular 0/0/0
+shutdown
+multi-apn enable
+y 
+mode lte auto
+
+ 
+#
+interface Cellular 0/0/0:1
+shutdown
+description Canale 4G ATTACH APN
+dialer enable-circular
+undo dialer timer autodial
+undo modem auto-recovery dial action modem-reboot
+undo modem auto-recovery services-unavailable
+undo ip address negotiate
+dialer timer idle 60
+apn-profile default-apn
+dialer number *98*1#
+undo shutdown
+#
+standby routing-rule 1 ip 7.0.255.1 255.255.255.255
+dialer timer warmup 45
+#
+interface Cellular 0/0/0:2
+shutdown
+description Canale 4G DATA-PROFILE APN
+dialer enable-circular
+undo dialer timer autodial
+undo modem auto-recovery dial action modem-reboot 
+undo modem auto-recovery services-unavailable 
+dialer timer idle 60
+apn-profile DATA-PROFILE 
+dialer number *98*1#
+standby timer routing-disable 15
+dialer-group 1
+standby routing-group 1
+ip address negotiate
+undo shutdown
+
+
+#

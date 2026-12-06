@@ -1,0 +1,26 @@
+
+interface Serial 1/0/0
+undo ip address
+link-protocol fr ietf 
+yes
+fr lmi type ansi
+set flow-stat interval 30
+virtualbaudrate 2048000 
+invert receive-clock 
+#
+ip route-static 0.0.0.0 0.0.0.0 89.96.112.1	 
+interface Serial1/0/0.100 p2p
+fr dlci 100
+ip address 89.96.112.27	 255.255.255.128	
+aaa
+local-user original password cipher entity privilege level 15
+local-user original ftp-directory flash:
+local-user original service-type ftp telnet terminal ssh
+#
+user-interface maximum-vty 15
+user-interface vty 0 14
+idle-timeout 5 0
+authentication-mode aaa
+user privilege level 15
+protocol inbound telnet
+#

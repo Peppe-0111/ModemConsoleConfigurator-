@@ -1,0 +1,167 @@
+{
+  "id": "tplink_switch",
+  "name": "TP-Link Switch (SG2210MP / SG2218MP / SG2428P - Fastweb CLI)",
+  "vendor": "TP-Link",
+  "description": "Profilo CLI per Switch TP-Link JetStream/Omada (SG2210MP, SG2218MP, SG2428P) su rete Fastweb: porte Access/Trunk, VLAN voce, IP management e upgrade firmware.",
+  "connection": {
+    "mode": "ssh",
+    "host": "192.168.5.2",
+    "tcp_port": 22,
+    "username": "tempesta"
+  },
+  "serial": {
+    "baudrate": 38400,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "xonxoff": false,
+    "rtscts": false,
+    "line_ending": "\r\n",
+    "line_delay_ms": 130
+  },
+  "cli": {
+    "comment_prefixes": ["#", "!"],
+    "pager_prompts": ["--More--", "Press any key to continue"],
+    "pager_continue_key": " ",
+    "enter_privileged": ["enable"],
+    "enter_config": ["config"],
+    "exit_config": ["end"],
+    "save_config": ["copy running-config startup-config"],
+    "factory_reset": ["enable", "reset", "y"],
+    "reboot_device": ["enable", "reboot", "y"],
+    "show_running_config": ["show running-config"],
+    "default_lan_interface": "vlan 2",
+    "lan_interfaces": ["vlan 2", "vlan 1", "vlan 10", "vlan 30"],
+    "default_port_interface": "gigabitEthernet 1/0/1",
+    "port_interfaces": [
+      "gigabitEthernet 1/0/1",
+      "gigabitEthernet 1/0/2",
+      "gigabitEthernet 1/0/3",
+      "gigabitEthernet 1/0/4",
+      "gigabitEthernet 1/0/8",
+      "gigabitEthernet 1/0/16",
+      "gigabitEthernet 1/0/24"
+    ],
+    "default_wifi_interface": "gigabitEthernet 1/0/1",
+    "wifi_interfaces": ["gigabitEthernet 1/0/1"],
+    "default_wan_interface": "gigabitEthernet 1/0/8",
+    "wan_interfaces": ["gigabitEthernet 1/0/8", "gigabitEthernet 1/0/16", "gigabitEthernet 1/0/24"],
+    "default_usb_path": "192.168.0.2",
+    "default_tftp_lan_interface": "vlan 1"
+  },
+  "templates": {
+    "usb_list_files": [
+      "show system-info"
+    ],
+    "usb_update_copy_and_boot": [
+      "enable",
+      "firmware upgrade ip-address {usb_path} filename {firmware_file}"
+    ],
+    "usb_update_direct": [
+      "enable",
+      "firmware upgrade ip-address {usb_path} filename {firmware_file}"
+    ],
+    "usb_reload": [
+      "reboot",
+      "y"
+    ],
+    "usb_config_list": [
+      "show startup-config"
+    ],
+    "usb_config_startup": [
+      "enable",
+      "copy tftp startup-config ip-address {usb_path} filename {config_file}"
+    ],
+    "usb_config_direct": [
+      "enable",
+      "copy tftp startup-config ip-address {usb_path} filename {config_file}"
+    ],
+    "usb_config_reload": [
+      "reboot",
+      "y"
+    ],
+    "tftp_firmware": [
+      "enable",
+      "firmware upgrade ip-address {pc_ip} filename {filename}"
+    ],
+    "tftp_config": [
+      "enable",
+      "copy tftp startup-config ip-address {pc_ip} filename {filename}"
+    ],
+    "tftp_setup_lan": [
+      "enable",
+      "config",
+      "interface {tftp_lan_iface}",
+      "ip address {router_ip} {subnet_mask}",
+      "end"
+    ],
+    "tftp_setup_lan_dhcp": [
+      "enable",
+      "config",
+      "interface {tftp_lan_iface}",
+      "ip address {router_ip} {subnet_mask}",
+      "end"
+    ],
+    "lan_ip_change": [
+      "enable",
+      "config",
+      "interface {interface}",
+      "ip address {ip_address} {subnet_mask}",
+      "end"
+    ],
+    "lan_vlan_add": [
+      "enable",
+      "config",
+      "vlan {vlan_id}",
+      "name \"{vlan_name}\"",
+      "exit",
+      "interface vlan {vlan_id}",
+      "ip address {ip_address} {subnet_mask}",
+      "end"
+    ],
+    "lan_vlan_port_assign": [
+      "enable",
+      "config",
+      "interface {port_iface}",
+      "switchport general allowed vlan {vlan_id} untagged",
+      "switchport pvid {vlan_id}",
+      "end"
+    ],
+    "port_access": [
+      "enable",
+      "config",
+      "interface {interface}",
+      "description \"{description}\"",
+      "switchport general allowed vlan {access_vlan} untagged",
+      "switchport pvid {access_vlan}",
+      "{admin_state_cmd}",
+      "end"
+    ],
+    "port_trunk": [
+      "enable",
+      "config",
+      "interface {interface}",
+      "description \"{description}\"",
+      "switchport general allowed vlan {allowed_vlans} tagged",
+      "switchport pvid {native_vlan}",
+      "{admin_state_cmd}",
+      "end"
+    ],
+    "port_forward": [
+      "# Gli switch Layer 2 TP-Link non eseguono NAT Port Forwarding (configurare sul CPE/router)"
+    ],
+    "wifi_add": [
+      "# Gli switch TP-Link non hanno radio Wi-Fi integrata"
+    ],
+    "wifi_modify": [
+      "# Gli switch TP-Link non hanno radio Wi-Fi integrata"
+    ]
+  },
+  "helpers": {
+    "voice_vlan_format": "",
+    "admin_up": "no shutdown",
+    "admin_down": "shutdown",
+    "wifi_enable": "no shutdown",
+    "wifi_disable": "shutdown"
+  }
+}

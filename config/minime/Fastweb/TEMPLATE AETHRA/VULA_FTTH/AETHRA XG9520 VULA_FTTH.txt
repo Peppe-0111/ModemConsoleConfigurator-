@@ -1,0 +1,13 @@
+top
+set dpa ports eth0-4 mode wan
+add interfaces IFC eth0-4 eth0-4
+top
+add interfaces IFC eth0-4 802.1QP <VLAN ID DATI> eth0-4_dati
+set interfaces eth0-4_dati description WAN Dati Bitstream Ethernet Simmetrico ID <TD Cliente> vs PE <PE HOSTNAME> <pr | bk>
+set interfaces eth0-4_dati ip address <IP WAN CPE DATI>/<MASK>
+set interfaces eth0-4_dati ip defaultrouter <IP WAN PE DATI>
+set interfaces eth0-4_dati service-8021q priority 2
+add ip route 0.0.0.0 0.0.0.0 <IP WAN PE DATI> 1
+
+
+<VLAN ID DATI> 100 PER INTRANET , 90 PER INTERNET

@@ -1,0 +1,4 @@
+La seguente per segnalarvi che sui circuiti VULA/BS NGA  ove necessita installare Huawei AR1220/AR2220, nel caso in cui si riscontrasse mancato allineamento, bisogna verificare la IOS del CPE;
+Di fatti, abbiamo appurato diversi casi in cui la problematica si presentasse esclusivamente con IOS V200R003C01SPCb00.cc; E’ necessario pertanto aggiornare la CPE con Release V200R006C10.cc e relativa patch V200R006HP0008.pat ESCLUSIVAMENTE PER LO SCENARIO SOLO DATI; 
+Nel caso in cui lo scenario di attivazione fosse DATI+FONIA, bisognerà prevedere l’impiego del modem esterno come condiviso con la Governance ed ingegneria Fastweb, qualora la CPE non si allineasse con la Release corretta.
+

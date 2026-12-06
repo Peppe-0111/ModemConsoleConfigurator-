@@ -1,0 +1,57 @@
+aaa 
+ authentication-scheme default
+ authorization-scheme default
+ accounting-scheme default
+ domain default 
+ domain default_admin 
+ local-user admin password simple admin
+ local-user admin service-type http
+ local-user original password cipher entity
+ local-user original privilege level 15
+ local-user original service-type telnet terminal ssh ftp
+
+
+
+user-interface vty 0 4
+ authentication-mode aaa
+
+
+#
+interface Dialer1
+shut
+link-protocol ppp
+ppp pap local-user <USERNAME M2M> password cipher <PASSWORD M2M>
+mtu 1460 
+ip address ppp-negotiate
+dialer enable-circular
+dialer-group 1
+dialer number *98*1#
+standby timer routing-disable 15
+standby routing-group 1
+undo dialer timer autodial
+dialer timer idle 60
+undo shut
+#
+interface Cellular <SLOT>/0/0
+shut
+link-protocol ppp
+mtu 1460 
+dialer enable-circular 
+dialer-group 1
+dialer circular-group 1 
+mode wcdma wcdma-only 
+profile create 1 static aziende.fastweb.it
+undo dialer timer autodial
+dialer timer idle 60
+undo shut
+#
+
+#
+acl number 3130
+rule 1 permit icmp source 0.0.0.0 0.0.0.0 destination <IP Loopback(200+X) LNS> 0
+rule 2 deny icmp
+rule 3 deny ip
+#
+dialer-rule
+dialer-rule 1 acl 3130
+#

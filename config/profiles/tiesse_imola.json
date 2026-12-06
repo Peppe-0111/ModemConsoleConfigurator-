@@ -1,0 +1,121 @@
+{
+  "id": "tiesse_imola",
+  "name": "Tiesse Imola (TIM FTTO / VDSL / LTE)",
+  "vendor": "Tiesse Imola",
+  "description": "Profilo CLI per router Tiesse Imola (serie 0220/0240/2210/4220/4240) su rete TIM FTTO, VDSL e backup LTE/USIM.",
+  "serial": {
+    "baudrate": 9600,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "xonxoff": false,
+    "rtscts": false,
+    "line_ending": "\r\n",
+    "line_delay_ms": 140
+  },
+  "cli": {
+    "comment_prefixes": ["#", "!"],
+    "pager_prompts": ["--More--"],
+    "pager_continue_key": " ",
+    "enter_privileged": [],
+    "enter_config": [],
+    "exit_config": [],
+    "save_config": ["save"],
+    "factory_reset": ["set factory-default", "reboot"],
+    "reboot_device": ["reboot"],
+    "show_running_config": ["show config"],
+    "default_lan_interface": "eth0",
+    "lan_interfaces": ["eth0", "eth1", "br0"],
+    "default_port_interface": "eth0",
+    "port_interfaces": ["eth0", "eth1", "eth2", "eth3", "vdsl0"],
+    "default_wifi_interface": "wlan0",
+    "wifi_interfaces": ["wlan0"],
+    "default_wan_interface": "eth0",
+    "wan_interfaces": ["eth0", "vdsl0", "gprs0"],
+    "default_usb_path": "192.168.1.2",
+    "default_tftp_lan_interface": "eth0"
+  },
+  "templates": {
+    "usb_list_files": [
+      "show version"
+    ],
+    "usb_update_copy_and_boot": [
+      "download command-file tsupg.tgz from {usb_path}",
+      "download command-file do-update.gz from {usb_path}",
+      "shell sh",
+      "gunzip do-update.gz",
+      "sh do-update {firmware_file} {usb_path}"
+    ],
+    "usb_update_direct": [
+      "download command-file {firmware_file} from {usb_path}"
+    ],
+    "usb_reload": [
+      "reboot"
+    ],
+    "usb_config_list": [
+      "show config"
+    ],
+    "usb_config_startup": [
+      "download config {config_file} from {usb_path}",
+      "save"
+    ],
+    "usb_config_direct": [
+      "download config {config_file} from {usb_path}"
+    ],
+    "usb_config_reload": [
+      "reboot"
+    ],
+    "tftp_firmware": [
+      "download command-file {filename} from {pc_ip}"
+    ],
+    "tftp_config": [
+      "download config {filename} from {pc_ip}",
+      "save"
+    ],
+    "tftp_setup_lan": [
+      "set {tftp_lan_iface} ipaddr {router_ip} netmask {subnet_mask}",
+      "set {tftp_lan_iface} on"
+    ],
+    "tftp_setup_lan_dhcp": [
+      "set {tftp_lan_iface} ipaddr {router_ip} netmask {subnet_mask}",
+      "set {tftp_lan_iface} on"
+    ],
+    "lan_ip_change": [
+      "set {interface} ipaddr {ip_address} netmask {subnet_mask}",
+      "set {interface} on"
+    ],
+    "lan_vlan_add": [
+      "set vlan add vid {vlan_id} interface eth0 protocol 802.1q",
+      "set vlan eth0.{vlan_id} description \"{vlan_name}\"",
+      "set vlan eth0.{vlan_id} ipaddr {ip_address} netmask {subnet_mask}"
+    ],
+    "port_access": [
+      "set {interface} description \"{description}\"",
+      "set {interface} {admin_state_cmd}"
+    ],
+    "port_trunk": [
+      "set vlan add vid {native_vlan} interface {interface} protocol 802.1q",
+      "set {interface} {admin_state_cmd}"
+    ],
+    "port_forward": [
+      "set nat port-forward {protocol} {external_port} {internal_ip} {internal_port}"
+    ],
+    "wifi_add": [
+      "set {radio_interface} ssid {ssid}",
+      "set {radio_interface} wpa-psk {password}",
+      "set {radio_interface} {wifi_state_cmd}"
+    ],
+    "wifi_modify": [
+      "set {radio_interface} ssid {ssid}",
+      "set {radio_interface} wpa-psk {password}",
+      "set {radio_interface} {wifi_state_cmd}"
+    ]
+  },
+  "helpers": {
+    "voice_vlan_format": "",
+    "admin_up": "on",
+    "admin_down": "off",
+    "wifi_enable": "on",
+    "wifi_disable": "off"
+  }
+}

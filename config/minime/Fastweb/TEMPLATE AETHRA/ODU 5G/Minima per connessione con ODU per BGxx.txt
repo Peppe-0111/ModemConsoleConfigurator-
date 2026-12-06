@@ -1,0 +1,10 @@
+
+top
+add interfaces IFC eth1 eth1
+set eth1 media-mode cat5
+set eth1 link-mode auto
+set interfaces eth1 ip dhcp-client-on
+set interfaces eth1 description Collegamento a ODU 5G
+add ip route 172.16.253.1 255.255.255.255 eth1 1
+top
+add ip route default eth1

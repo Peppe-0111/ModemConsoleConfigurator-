@@ -1,0 +1,27 @@
+set priority dot1p 0 **Per tecnologia BS GPON**
+**usare questi comandi solo per AR169**
+interface GigabitEthernet0/0/x
+undo port-switch
+shutdown
+undoshutdown
+********************
+
+interface GigabitEthernet0/0/x **sostituire con interfaccia corretta**
+description Connessione verso FASTWEB
+set flow-stat interval 30
+undo negotiation auto
+duplex full
+speed 1000
+!
+interface GigabitEthernet0/0/X.<vlan>
+description Collegamento Dati GPON vs PE
+set flow-stat interval 30
+dot1q termination vid <vlan>
+ip address  <ip cpe/mask>
+statistic enable inbound
+statistic enable outbound
+
+
+ip route-static 0.0.0.0 0.0.0.0 <ip pe> preference 1
+
+

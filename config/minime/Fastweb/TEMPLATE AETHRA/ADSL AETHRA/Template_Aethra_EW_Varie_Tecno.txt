@@ -1,0 +1,74 @@
+####################### INTERFACCIA ADSL WS ULL ######################
+
+top
+set xdsl0 mode adsl_auto_xa
+
+top
+add atm vcc 0
+set atm vcc0 send-buffer 128000
+
+set atm vcc0 traffic-type UBR <UBR>
+set atm vcc0 vpi 8 
+set atm vcc0 vci 36 
+add interfaces IFC vcc0 <encapsulation 802.3 o IP> (3)
+set interfaces vcc0 ip address <<IP_CPE_DATI>>/<<PREFIX LENGTH>>
+set interfaces vcc0 ip <defaultrouter(ULL) | remote-address(WS)> <<IP DATI PE>>
+
+top
+add atm vcc 1
+set atm vcc1 send-buffer 128000 
+set atm vcc1 traffic-type CBR <CBR> 
+set atm vcc1 vpi 8
+set atm vcc1 vci 35
+add interfaces IFC vcc1 <encapsulation 802.3 o IP>
+set interfaces vcc1 ip address <<IP VOCE CE>>/<<PREFIX LENGTH>>
+set interfaces vcc1 ip <defaultrouter | remote-address> <<IP_PE_VOCE>>
+
+################ SHDSL 2M ULL/WC ###################
+top
+add shdsl0 PHY 0 pair1 atm
+set shdsl0 shdsl0.0 force-shdsl on 
+set shdsl0 shdsl0.0 margin 0
+
+################# SHDSL 4M ############################
+top
+add shdsl0 PHY 0 pair1-2 atm
+set shdsl0 shdsl0.0 force-shdsl on
+set shdsl0 shdsl0.0 margin 0 
+
+
+top
+add atm vcc 0
+set atm vcc0 send-buffer 128000
+set atm vcc0 traffic-type UBR <UBR> 
+set atm vcc0 vpi 8
+set atm vcc0 vci 36 
+add interfaces IFC vcc0 <encapsulation 802.3 o IP>
+set interfaces vcc0 ip address <<IP_CPE_DATI>>/<<PREFIX LENGTH>>
+set interfaces vcc0 ip <defaultrouter(ULL) | remote-address(IP)> <<IP DATI PE>>
+
+top
+add atm vcc 1
+set atm vcc1 send-buffer 128000 
+set atm vcc1 traffic-type CBR <CBR> 
+set atm vcc1 vpi 8 
+set atm vcc1 vci 35 
+add interfaces IFC vcc1 <encapsulation 802.3 o IP>
+set interfaces vcc1 ip address <<IP VOCE CE>>/<<PREFIX LENGTH>>
+set interfaces vcc1 ip <defaultrouter | remote-address> <<IP_PE_VOCE>>
+
+################ VDSL ##############################
+top
+set xdsl0 mode vdsl2_over_pots
+
+top
+add interfaces IFC ptm0 ptm0
+set interfaces ptm0 description "Connessione verso FASTWEB"
+add interfaces IFC ptm0 802.1QP <<VLAN_DATI>> ptm_dati
+set interfaces ptm_dati description "Collegamento Dati alla rete Fastweb"
+set interfaces ptm_dati ip address <<IP_CPE_DATI>>/<<PREFIX LENGTH>>
+set interfaces ptm_dati ip defaultrouter <<IP WAN PE DATI>>
+add interfaces IFC ptm0 802.1QP <<VLAN_VOCE>> ptm_voce
+set interfaces ptm_voce description "Collegamento Voce alla rete Fastweb"
+set interfaces ptm_voce ip address <<IP WAN CPE VOCE>>/<<PREFIX LENGTH>>
+set interfaces ptm_voce ip defaultrouter <<IP WAN PE VOCE>>

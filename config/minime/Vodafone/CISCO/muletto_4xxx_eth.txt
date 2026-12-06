@@ -1,0 +1,130 @@
+hostname muletto
+ip domain-name ims.vodafone.it
+crypto-key generate rsa
+aaa new-model
+aaa authentication login default group tacacs+ local
+aaa authentication enable default group tacacs+ enable
+aaa authorization exec default group tacacs+ local
+aaa authorization commands 1 default group tacacs+ local
+aaa authorization commands 15 default group tacacs+ local
+aaa authorization commands 10 default group tacacs+ local
+aaa accounting exec default start-stop group tacacs+
+aaa accounting commands 1 default start-stop group tacacs+
+aaa accounting commands 15 default start-stop group tacacs+
+aaa session-id common
+username si privilege 10 password 7 sipasswd
+username ato privilege 15 password 7 atopasswd
+interface GigabitEthernet0/0/1
+description***WAN CLIENTE***
+no ip address
+no ip redirects
+no ip proxy-arp
+load-interval 30
+duplex full
+speed 100
+no mop enabled
+interface GigabitEthernet0/0/1.1035
+description ***WAN CLIENTE VOCE***
+encapsulation dot1Q 1035
+ip address <IP_ADD_WAN_VOCE> <NETMASK_WAN_VOCE> 
+arp timeout 1200
+ip virtual-reassembly
+ip nat outside
+interface GigabitEthernet0/0/1.<1036/1037>
+description ** Circuito WAN DATI**
+arp timeout 1200
+encapsulation dot1Q <1036/1037>
+ip address <IP_ADD_WAN_DATI> <NETMASK_WAN_DATI>
+ip virtual-reassembly
+    ip nat outside
+interface GigabitEthernet0/0/0
+    description *** LAN CLIENTE DATI ***
+    ip address 192.168.1.1 255.255.255.0
+    ip virtual-reassembly
+    no ip redirects
+    no ip proxy-arp
+    no ip unreachables
+    negotiation auto 
+    no mop enabled
+    ip nat inside
+ip route 0.0.0.0 0.0.0.0 <IP_ADD_BNG_DATI>
+ip route 91.80.33.0 255.255.255.128 <IP_ADD_NEXTHOPBNG_VOCE>
+ip route 91.80.34.0 255.255.255.128 <IP_ADD_NEXTHOPBNG_VOCE>
+ip route 91.80.37.0 255.255.255.128 <IP_ADD_NEXTHOPBNG_VOCE>
+access-list 98 permit 91.80.34.14
+access-list 98 permit 91.80.33.28
+access-list 98 permit 91.80.34.30
+access-list 98 permit 91.80.33.29
+access-list 98 permit 91.80.34.31
+access-list 98 permit 91.80.33.30
+access-list 98 permit 91.80.34.28
+access-list 98 permit 91.80.33.31
+access-list 98 permit 91.80.34.29
+access-list 98 permit 91.80.39.72
+access-list 98 permit 91.80.39.73
+access-list 98 permit 91.80.32.25
+access-list 98 permit 91.80.32.26
+access-list 98 permit 91.80.33.74
+access-list 98 permit 91.80.34.74
+access-list 98 permit 91.80.33.15
+access-list 98 permit 91.80.34.15
+access-list 98 permit 91.80.37.4
+access-list 98 permit 91.80.37.5
+access-list 98 permit 91.80.37.6
+access-list 98 permit 91.80.37.164
+access-list 98 permit 91.80.37.165
+access-list 98 permit 91.80.37.166
+access-list 98 permit 91.80.37.26
+access-list 98 permit 91.80.37.172
+ip nat inside source list 1 interface Ethernet0.1036  overload
+line vty 0 4
+privilege level 15
+    transport input ssh
+    exec-timeout 5 0
+    login local
+    access-class 98 in
+line vty 5 15
+    privilege level 15
+    transport input ssh
+    exec-timeout 5 0
+    login local
+    access-class 98 in
+access-list 98 permit 91.80.34.14
+access-list 98 permit 91.80.33.28
+access-list 98 permit 91.80.34.30
+access-list 98 permit 91.80.33.29
+access-list 98 permit 91.80.34.31
+access-list 98 permit 91.80.33.30
+access-list 98 permit 91.80.34.28
+access-list 98 permit 91.80.33.31
+access-list 98 permit 91.80.34.29
+access-list 98 permit 91.80.39.72
+access-list 98 permit 91.80.39.73
+access-list 98 permit 91.80.32.25
+access-list 98 permit 91.80.32.26
+access-list 98 permit 91.80.33.74
+access-list 98 permit 91.80.34.74
+access-list 98 permit 91.80.33.15
+access-list 98 permit 91.80.34.15
+access-list 98 permit 91.80.37.4
+access-list 98 permit 91.80.37.5
+access-list 98 permit 91.80.37.6
+access-list 98 permit 91.80.37.164
+access-list 98 permit 91.80.37.165
+access-list 98 permit 91.80.37.166
+access-list 98 permit 91.80.37.26
+access-list 98 permit 91.80.37.172
+ip nat inside source list 1 interface Ethernet0.1036  overload
+line vty 0 4
+privilege level 15
+    transport input ssh
+    exec-timeout 5 0
+    login local
+    access-class 98 in
+line vty 5 15
+    privilege level 15
+    transport input ssh
+    exec-timeout 5 0
+    login local
+    access-class 98 in
+

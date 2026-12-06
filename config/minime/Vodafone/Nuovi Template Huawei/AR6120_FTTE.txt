@@ -1,0 +1,68 @@
+aaa
+ local-user ato password irreversible-cipher at0passwd
+ local-user ato service-type terminal ssh
+ local-user ato privilege level 15
+acl number 2098
+rule 0 permit source 91.80.33.11 0
+ rule 1 permit source 91.80.34.11 0
+ rule 5 permit source 91.80.33.12 0
+ rule 6 permit source 91.80.34.12 0
+ rule 10 permit source 91.80.33.13 0
+ rule 11 permit source 91.80.34.13 0
+ rule 15 permit source 91.80.33.14 0
+ rule 16 permit source 91.80.34.14 0
+ rule 20 permit source 91.80.33.28 0
+ rule 21 permit source 91.80.34.30 0
+ rule 25 permit source 91.80.33.29 0
+ rule 26 permit source 91.80.34.31 0
+ rule 30 permit source 91.80.33.30 0
+ rule 31 permit source 91.80.34.28 0
+ rule 35 permit source 91.80.33.31 0
+ rule 36 permit source 91.80.34.29 0
+ rule 40 permit source 91.80.39.72 0
+ rule 45 permit source 91.80.39.73 0
+ rule 50 permit source 91.80.32.25 0
+ rule 55 permit source 91.80.32.26 0
+ rule 60 permit source 91.80.37.4 0
+ rule 65 permit source 91.80.37.5 0
+ rule 70 permit source 91.80.37.6 0
+ rule 71 permit source 91.80.37.26 0
+ rule 75 permit source 91.80.37.164 0
+ rule 80 permit source 91.80.37.165 0
+ rule 85 permit source 91.80.37.166 0
+ rule 86 permit source 91.80.37.172 0
+ rule 110 permit source 91.80.33.74 0
+ rule 115 permit source 91.80.34.74 0
+ rule 120 permit source 91.80.33.15 0
+ rule 125 permit source 91.80.34.15 0
+ rule 130 permit source 192.168.233.234 0
+system lock type none
+interface GigabitEthernet0/0/8
+ combo-port fiber
+interface GigabitEthernet0/0/8.1035
+ dot1q termination vid 1035
+ ip address <IP_ADD_WAN_VOCE> <NETMASK_WAN_VOCE>
+interface GigabitEthernet0/0/8.<DO1Q_WAN_DATI>
+ dot1q termination vid <DO1Q_WAN_DATI>
+ ip address <IP_ADD_WAN_DATI> <NETMASK_WAN_DATI>
+sftp server enable
+stelnet server enable
+ssh server cipher 3des_cbc
+ssh server hmac md5
+ip route-static 0.0.0.0 0.0.0.0 <IP_ADD_NEXTHOPBNG_VOCE>
+user-interface vty 0 4
+ acl 2098 inbound
+ authentication-mode aaa
+ idle-timeout 5
+ protocol inbound ssh
+ user privilege level 15
+nqa test-instance voice wan_connected_check
+ test-type icmp
+ destination-address ipv4 <IP_ADD_NEXTHOPBNG_VOCE>
+ probe-failtimes 5
+ fail-percent 33
+ frequency 35
+ interval seconds 2
+ timeout 2
+ probe-count 15
+ start now

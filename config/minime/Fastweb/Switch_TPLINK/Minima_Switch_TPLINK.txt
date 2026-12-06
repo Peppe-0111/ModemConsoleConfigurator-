@@ -1,0 +1,83 @@
+voice vlan 2
+voice vlan priority 5
+#
+vlan 2
+name "voce_mgmt"
+#
+#
+interface vlan 2
+ip address 192.168.5.2 255.255.255.0
+ipv6 disable
+#
+ip route 0.0.0.0 0.0.0.0 192.168.5.1 1
+#
+spanning-tree
+spanning-tree mode rstp
+#
+no lldp
+#
+ip http secure-max-users 1 0 0 0
+ip ssh server
+no ip ssh version v1
+no ip http server
+no ip http secure-server
+no snmp-server
+#
+#
+line telnet
+login authentication default
+enable authentication default
+#
+line ssh
+login authentication default
+enable authentication default
+#
+access-list create 523 name "Telnet_SSH"
+access-list ip 523 rule 10 permit logging enable sip 192.168.5.0 sip-mask 255.255.255.0 protocol 6 d-port 22 d-port-mask fffe
+access-list ip 523 rule 20 permit logging enable protocol 1
+access-list ip 523 rule 30 deny logging enable sip 192.168.1.0 sip-mask 255.255.255.0 protocol 6 d-port 22 d-port-mask fffe
+access-list ip 523 rule 40 permit logging enable
+#
+access-list bind 523 interface vlan 2
+#
+no controller cloud-based
+#
+interface gigabitEthernet 1/0/X <- porta verso router X=8/16/24
+description "Collegamento verso il CPE"
+switchport general allowed vlan 1,2 tagged
+
+**in caso di CPE AETHRA/HUAWEI**
+switchport pvid 1
+
+**in caso di CPE ADB**
+switchport pvid 2
+
+vlan_trunk
+spanning-tree
+power inline supply disable
+#
+aaa authentication enable default local
+user name tempesta privilege admin secret 0 saetta
+enable secret 0 attenzione
+service password-encryption
+no service reset-disable
+line timeout 10
+#
+end
+#
+**riloggarsi con tempesta/saetta
+enable attenzione**
+
+config
+aaa authentication enable default local
+no user name admin
+#
+end
+#
+copy running-config startup-config
+
+
+
+
+
+

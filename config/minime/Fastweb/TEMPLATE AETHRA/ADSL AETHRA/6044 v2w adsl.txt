@@ -1,0 +1,19 @@
+top
+set system name sv6044
+add atm vcc 0
+add interfaces IFC vcc0 802.3 vcc0
+set interfaces vcc0 ip defaultrouter 93.54.42.1
+set interfaces vcc0 ip address 93.54.42.114
+set interfaces vcc0 ip netmask 255.255.255.0
+set atm vcc0 traffic-type UBR 1024
+set atm vcc0 vci 36
+set system timesync local-ip-address 93.54.42.114
+top
+add interfaces ifc eth0
+set interfaces eth0 ip address 192.168.1.1
+set interfaces eth0 ip netmask 255.255.255.0
+add ip route default 93.54.42.1
+
+
+
+

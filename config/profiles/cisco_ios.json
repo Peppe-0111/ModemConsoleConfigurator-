@@ -1,0 +1,245 @@
+{
+  "id": "cisco_ios",
+  "name": "Cisco IOS / IOS-XE (Router & Switch)",
+  "vendor": "Cisco",
+  "description": "Profilo standard per router e switch Cisco IOS / IOS-XE tramite cavo console RJ45/USB.",
+  "serial": {
+    "baudrate": 9600,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "xonxoff": false,
+    "rtscts": false,
+    "line_ending": "\r\n",
+    "line_delay_ms": 120
+  },
+  "cli": {
+    "comment_prefixes": ["!"],
+    "pager_prompts": ["--More--", "-- More --"],
+    "pager_continue_key": " ",
+    "enter_privileged": ["enable"],
+    "enter_config": ["configure terminal"],
+    "exit_config": ["end"],
+    "save_config": ["write memory"],
+    "factory_reset": ["write erase", "", "delete /force vlan.dat", "reload", ""],
+    "reboot_device": ["reload", ""],
+    "show_running_config": ["terminal length 0", "show running-config"],
+    "default_lan_interface": "Vlan1",
+    "lan_interfaces": ["Vlan1", "Vlan10", "Vlan30", "GigabitEthernet0/0/1", "GigabitEthernet0/0/0"],
+    "default_port_interface": "GigabitEthernet0/0/1",
+    "port_interfaces": [
+      "GigabitEthernet0/0/0",
+      "GigabitEthernet0/0/1",
+      "GigabitEthernet0/1/0",
+      "GigabitEthernet0/1/1",
+      "GigabitEthernet0/1/2",
+      "GigabitEthernet0/1/3",
+      "GigabitEthernet0/1",
+      "GigabitEthernet0/2"
+    ],
+    "default_wifi_interface": "Dot11Radio0",
+    "wifi_interfaces": ["Dot11Radio0", "Dot11Radio1"],
+    "default_wan_interface": "GigabitEthernet0/0/0.1036",
+    "wan_interfaces": [
+      "GigabitEthernet0/0/0.1036",
+      "GigabitEthernet0/0/0.90",
+      "Ethernet0/2/0.1036",
+      "TenGigabitEthernet0/0/2"
+    ],
+    "default_usb_path": "usbflash0:",
+    "default_tftp_lan_interface": "GigabitEthernet0/0/0"
+  },
+  "templates": {
+    "usb_list_files": [
+      "dir {usb_path}"
+    ],
+    "usb_update_copy_and_boot": [
+      "copy {usb_path}{firmware_file} flash:{firmware_file}",
+      "",
+      "configure terminal",
+      "no boot system",
+      "boot system flash:{firmware_file}",
+      "end",
+      "write memory"
+    ],
+    "usb_update_direct": [
+      "archive download-sw /overwrite {usb_path}{firmware_file}"
+    ],
+    "usb_reload": [
+      "reload",
+      ""
+    ],
+    "usb_config_list": [
+      "dir {usb_path}"
+    ],
+    "usb_config_startup": [
+      "copy {usb_path}{config_file} nvram:startup-config",
+      ""
+    ],
+    "usb_config_direct": [
+      "copy {usb_path}{config_file} system:running-config",
+      "",
+      "write memory"
+    ],
+    "usb_config_reload": [
+      "reload",
+      ""
+    ],
+    "tftp_firmware": [
+      "copy tftp://{pc_ip}/{filename} flash:{filename}",
+      "",
+      "configure terminal",
+      "no boot system",
+      "boot system flash:{filename}",
+      "end",
+      "write memory"
+    ],
+    "tftp_config": [
+      "copy tftp://{pc_ip}/{filename} nvram:startup-config",
+      ""
+    ],
+    "tftp_setup_lan": [
+      "configure terminal",
+      "interface {tftp_lan_iface}",
+      "ip address {router_ip} {subnet_mask}",
+      "no shutdown",
+      "exit",
+      "ip tftp source-interface {tftp_lan_iface}",
+      "end"
+    ],
+    "tftp_setup_lan_dhcp": [
+      "configure terminal",
+      "service dhcp",
+      "ip dhcp excluded-address {router_ip}",
+      "ip dhcp pool TFTP_TEMP",
+      "network {network_address} {subnet_mask}",
+      "default-router {router_ip}",
+      "exit",
+      "interface {tftp_lan_iface}",
+      "ip address {router_ip} {subnet_mask}",
+      "no shutdown",
+      "exit",
+      "ip tftp source-interface {tftp_lan_iface}",
+      "end"
+    ],
+    "xmodem_prepare_firmware": [
+      "copy xmodem: flash:{filename}",
+      ""
+    ],
+    "xmodem_prepare_config": [
+      "copy xmodem: nvram:startup-config",
+      ""
+    ],
+    "lan_ip_change": [
+      "configure terminal",
+      "interface {interface}",
+      "ip address {ip_address} {subnet_mask}",
+      "no shutdown",
+      "end"
+    ],
+    "lan_dhcp_pool": [
+      "configure terminal",
+      "ip dhcp excluded-address {dhcp_exclude_start} {dhcp_exclude_end}",
+      "ip dhcp pool {dhcp_pool_name}",
+      "network {network_address} {subnet_mask}",
+      "default-router {ip_address}",
+      "dns-server {dns_server}",
+      "end"
+    ],
+    "lan_nat_update": [
+      "configure terminal",
+      "access-list 101 permit ip {network_address} {wildcard_mask} any",
+      "end"
+    ],
+    "lan_vlan_add": [
+      "configure terminal",
+      "vlan {vlan_id}",
+      "name {vlan_name}",
+      "exit",
+      "interface Vlan{vlan_id}",
+      "description {vlan_name} (VLAN {vlan_id})",
+      "ip address {ip_address} {subnet_mask}",
+      "ip nat inside",
+      "no shutdown",
+      "end"
+    ],
+    "lan_vlan_dhcp": [
+      "configure terminal",
+      "ip dhcp pool VLAN{vlan_id}_POOL",
+      "network {network_address} {subnet_mask}",
+      "default-router {ip_address}",
+      "dns-server {dns_server}",
+      "end"
+    ],
+    "lan_vlan_nat": [
+      "configure terminal",
+      "access-list 101 permit ip {network_address} {wildcard_mask} any",
+      "end"
+    ],
+    "lan_vlan_port_assign": [
+      "configure terminal",
+      "interface {port_iface}",
+      "description {vlan_name} (VLAN {vlan_id})",
+      "switchport mode access",
+      "switchport access vlan {vlan_id}",
+      "no shutdown",
+      "end"
+    ],
+    "port_forward": [
+      "configure terminal",
+      "ip nat inside source static {protocol} {internal_ip} {internal_port} {cisco_global_target} {external_port}",
+      "end"
+    ],
+    "port_access": [
+      "configure terminal",
+      "interface {interface}",
+      "description {description}",
+      "switchport mode access",
+      "switchport access vlan {access_vlan}",
+      "{voice_vlan_line}",
+      "{admin_state_cmd}",
+      "end"
+    ],
+    "port_trunk": [
+      "configure terminal",
+      "interface {interface}",
+      "description {description}",
+      "switchport mode trunk",
+      "switchport trunk native vlan {native_vlan}",
+      "switchport trunk allowed vlan {allowed_vlans}",
+      "{admin_state_cmd}",
+      "end"
+    ],
+    "wifi_add": [
+      "configure terminal",
+      "dot11 ssid {ssid}",
+      "vlan {vlan_id}",
+      "authentication open",
+      "authentication key-management wpa version 2",
+      "wpa-psk ascii {password}",
+      "guest-mode",
+      "exit",
+      "interface {radio_interface}",
+      "ssid {ssid}",
+      "{wifi_state_cmd}",
+      "end"
+    ],
+    "wifi_modify": [
+      "configure terminal",
+      "dot11 ssid {ssid}",
+      "vlan {vlan_id}",
+      "wpa-psk ascii {password}",
+      "exit",
+      "interface {radio_interface}",
+      "{wifi_state_cmd}",
+      "end"
+    ]
+  },
+  "helpers": {
+    "voice_vlan_format": "switchport voice vlan {voice_vlan}",
+    "admin_up": "no shutdown",
+    "admin_down": "shutdown",
+    "wifi_enable": "no shutdown",
+    "wifi_disable": "shutdown"
+  }
+}

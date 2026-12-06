@@ -1,0 +1,28 @@
+interface GigabitEthernet0/0/0
+description Collegamento SDH alla rete Fastweb vs PE s1-messina-ar501
+set flow-stat interval 30
+undo negotiation auto
+duplex full
+speed 100
+#
+interface GigabitEthernet0/0/0.9
+description Collegamento SDH alla rete Fastweb vs PE s1-messina-ar501
+set flow-stat interval 30
+dot1q termination vid 9
+arp broadcast enable
+ip address 85.18.191.148 255.255.255.192
+ip route-static 0.0.0.0 0.0.0.0 85.18.191.129
+#
+aaa
+local-user original password cipher entity privilege level 15
+local-user original ftp-directory flash:
+local-user original service-type ftp telnet terminal ssh
+#
+user-interface maximum-vty 15
+user-interface vty0 14
+idle-timeout 5 0
+authentication-mode aaa
+user privilege level 15
+protocol inbound telnet
+#
+

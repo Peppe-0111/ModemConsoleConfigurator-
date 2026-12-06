@@ -1,0 +1,26 @@
+
+#
+interface <X | GigabitEthernet><SLOT/ADAPTOR/INTERFACE>
+undo portswitch (1)
+description Collegamento MOA VF ID <TD Cliente> vs <PE HOSTNAME> <PR | BK>
+set flow-stat interval 30
+combo-port {copper | fiber} (2)
+undo negotiation auto (3)
+duplex full (3)
+speed 1000 (3)
+traffic-policy <traffic_policy> outbound (4)
+
+#
+interface <X | GigabitEthernet><SLOT/ADAPTOR/INTERFACE>.<VLAN ID DATI> (5)
+description Collegamento Dati alla rete Fastweb
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI> (5)
+arp broadcast enable
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+
+#
+(1) Solo nel caso in cui bisogna convertire una porta da L2 Switched port a L3 Routed port.
+(2) Solo nel caso di porte dual-purpose
+(3) In particolare, nel caso di porta ottica Vodafone richiede la disabilitazione della negoziazione

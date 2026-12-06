@@ -1,0 +1,31 @@
+PER i nuovi 169F ricordatevi per fargli prendere lsnmp che dovete mettere come comando iniziale il
+ 
+snmp-agent community complexity-check disable
+snmp-agent sys-info version all
+ 
+E ricordatevi anche tutte le altre personalizzazioni per quella cpe, sto trovando molti 169F che hanno qualche comando mancante.
+
+template per consentire il telnet:
+ 
+# 
+#####  Autenticazione ##### 
+# 
+aaa 
+local-user original password irreversible-cipher ready7GO!
+local-user original privilege level 15
+local-user original ftp-directory flash: 
+ local-user original service-type ftp telnet terminal ssh 
+ 
+#####  Vty ##### 
+# 
+user-interface maximum-vty 15 
+user-interface vty 0 14 
+ idle-timeout 5 0 
+ authentication-mode aaa 
+protocol inbound telnet
+ telnet server enable
+ 
+In questo caso poi entrerete con original e come pass: ready7GO!, mentre quando configurate potete mantenere la pass di su 15 attenzione
+ 
+Calcolate che il system DEVE darvi raggiungibilità con la patch aggiornata, sennò non potete inserire la su 15!!! Occhio!
+

@@ -1,0 +1,82 @@
+set workmode slot 0 shdsl atm
+
+#
+
+interface ATM0/0/0
+
+description Connessione verso FASTWEB
+
+set flow-stat interval 30
+
+shutdown 
+
+shdsl bind m-pair 2 
+
+shdsl annex b
+
+shdsl line-probing disable
+
+shdsl capability g-shdsl
+
+shdsl rate maximum 2304
+
+shdsl rate minimum 2304
+
+undo shutdown
+
+ 
+
+interface ATM0/0/1
+
+shutdown
+
+#
+
+interface ATM0/0/2
+
+shutdown
+
+#
+
+interface ATM0/0/3
+
+shutdown
+
+#
+
+interface ATM0/0/0.100 p2p
+
+mtu 1500
+
+description Collegamento WAN SHDSL ULL ID  vs BRAS pd-navigazione-ar004
+
+set flow-stat interval 30
+
+ip address 85.18.8.23 255.255.255.128
+
+pvc 8/35
+
+ service ubr 4096
+
+ encapsulation aal5snap
+
+ map ip 85.18.8.1 broadcast
+
+
+#
+
+ip route-static 0.0.0.0 0.0.0.0 85.18.8.1 preference 1
+
+# 
+aaa 
+local-user original password cipher entity
+local-user original privilege level 15
+ local-user original ftp-directory flash: 
+ local-user original service-type ftp telnet terminal ssh 
+  
+# 
+user-interface maximum-vty 15 
+user-interface vty 0 14 
+ idle-timeout 5 0 
+ authentication-mode aaa 
+protocol inbound telnet

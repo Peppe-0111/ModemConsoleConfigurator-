@@ -1,0 +1,25 @@
+top
+add atm VCC 0 atm0 
+add interfaces IFC vcc0 802.3 vcc0
+set atm vcc0 vci 36
+set atm vcc0 send-buffer 128000
+set atm vcc0 traffic-type UBR 704
+
+top
+add interfaces IFC eth0 eth0 
+add interfaces IFC vcc0 IP vcc0 
+add interfaces IFC eth0 eth0:0 
+add interfaces IFC eth0 etah0:1 
+add interfaces IFC loopback loopback_voip 
+
+top
+set interfaces eth0 ip address 192.168.1.1/24
+set interfaces vcc0 ip address 93.61.113.103/25
+set interfaces vcc0 ip remote-address 93.61.60.1         se IP
+set interfaces vcc0 ip defaultrouter 93.61.113.1	 se BRIDGE (802.3)
+add ip route 0.0.0.0 0.0.0.0 93.61.113.1 1 
+
+
+save
+
+restart save-conf

@@ -1,0 +1,23 @@
+#Basta che cambia lo slot, mette quello che vuole, queste sono per un 108-208
+interface Atm0/0/0
+description Connessione verso FASTWEB
+#
+interface Atm0/0/0.100 p2p
+description Collegamento WAN ADSLIP U502363881 - Gi0/0/0/8.40015 - v1-verona-ar901
+pvc 8/35
+  map bridge Virtual-Ethernet0/0/100
+#
+interface Virtual-Ethernet0/0/100
+description Collegamento WAN ADSL ULL U502363881 vs BNG/BRAS v1-verona-msanthi01
+ip address 172.30.13.145 255.255.255.252 
+#
+#
+aaa
+local-user original password cipher entity privilege level 15
+local-user original ftp-directory flash:
+local-user original service-type ftp telnet terminal ssh
+#
+user-interface maximum-vty 15
+user-interface vty 0 14
+idle-timeout 5 0
+authentication-mode aaa

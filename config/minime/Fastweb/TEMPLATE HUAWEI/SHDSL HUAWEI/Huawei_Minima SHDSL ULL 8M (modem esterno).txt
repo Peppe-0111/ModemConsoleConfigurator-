@@ -1,0 +1,10 @@
+############################### SHDSL ULL 8M (modem esterno) ###############################
+#
+interface GigabitEthernet0/0/0 
+description Collegamento WAN SHDSL 8M 
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+undo negotiation auto 
+speed 10
+duplex full
+#

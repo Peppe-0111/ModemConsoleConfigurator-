@@ -1,0 +1,23 @@
+#
+interface Ethernet<SLOT/adaptor/PORTA> (1)
+description Collegamento VDSL vs PE <PE HOSTNAME>
+set flow-stat interval 30
+shutdown (2)
+undo vdsl bind (2)
+undo shutdown (2)
+#
+interface Ethernet<SLOT/adaptor/PORTA>.<VLAN ID DATI> (3)
+description Collegamento Dati alla rete Fastweb
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+
+
+(1) La porta VDSL è vista come una Ethernet.
+(2) Solo nel caso di VDSL Single-Line e solo per piattaforma AR169F. Nota operativa: è necessario effettuare lo shutdown dell’interfaccia fisica prima di eseguire il comando “undo vdsl bind”.
+(3) Il valore di <VLAN ID DATI> è variabile in funzione del servizio:
+VPN: 100
+INTERNET: 90

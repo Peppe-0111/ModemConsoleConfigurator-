@@ -1,0 +1,11 @@
+top
+
+add interfaces IFC ptm0
+set interfaces ptm0 description "Connessione verso FASTWEB"
+add interfaces IFC ptm0 802.1QP <VLAN> ptm_dati
+set interfaces ptm_dati description "Collegamento Dati alla rete Fastweb"
+set interfaces ptm_dati ip address <IP CPE>/<MASK>
+set interfaces ptm_dati ip defaultrouter <IP POP>
+top
+add ip route 0.0.0.0 0.0.0.0 <ip pe>
+

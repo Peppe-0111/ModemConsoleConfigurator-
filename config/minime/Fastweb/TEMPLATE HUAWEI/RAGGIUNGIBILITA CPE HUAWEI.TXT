@@ -1,0 +1,454 @@
+=======================================
+======== ADSL ULL e WSBETH ============
+=======================================
+
+interface Virtual-Ethernet0/0/100
+description Collegamento WAN ADSL <ULL/WS> ID <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+#
+interface ATM<SLOT>/0/0.100 p2p
+description Collegamento WAN ADSL <ULL/WS> ID <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+statistic enable inbound
+statistic enable outbound
+pvc 8/35
+service ubr <PCR UP>
+map bridge Virtual-Ethernet0/0/100
+encapsulation aal5snap
+#
+
+=============================
+======== ADSL WS ============
+=============================
+
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+#
+interface ATM<SLOT>/0/0.100 p2p
+mtu 1500
+set flow-stat interval 30
+description Collegamento WAN ADSL <WS> ID <TD Cliente> vs BRAS <BRAS HOSTNAME>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+pvc 8/35
+service ubr <PCR UP> 
+encapsulation aal5snap
+map ip <IP WAN DATA PE> broadcast
+#
+
+=========================
+======== CDN ============
+=========================
+
+#
+interface Serial <SLOT>/0/0
+undo ip address
+link-protocol fr ietf
+fr lmi type ansi
+set flow-stat interval 30
+virtualbaudrate <BW_TOT>000 (1)
+invert receive-clock (1)
+#
+interface Serial<SLOT>/0/0.100 p2p
+fr dlci 100
+description Collegamento alla rete Fastweb - TD <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+#
+
+(1) <BW_TOT> è la banda totale contrattualizzata sul link CDN. I valori possibili sono:
+128
+256
+384
+512
+768
+2048
+I comandi di “virtualbaudrate” e “invert receive-clock” possono essere configurati solo e soltanto 
+quando il CPE è fisicamente connesso alla rete.
+
+=========================
+======== CVP 2M =========
+=========================
+
+#
+interface Serial <SLOT>/0/0
+undo ip address
+link-protocol fr ietf (1)
+fr lmi type ansi
+set flow-stat interval 30
+virtualbaudrate <BW_TOT>000 (2)
+invert receive-clock (2)
+#
+interface Serial<SLOT>/0/0.100 p2p
+fr dlci 100
+description Collegamento alla rete Fastweb - TD <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+#
+(1) Rispondere “y” al prompt visualizzato a seguito del comando “link-protocol fr ietf”
+(2) <BW_TOT> è la banda totale contrattualizzata sul link CDN. I valori possibili sono:
+128
+256
+384
+512
+768
+2048
+(2) I comandi di “virtualbaudrate” e “invert receive-clock” possono essere configurati solo e soltanto 
+quando il CPE è fisicamente connesso alla rete.
+
+============================
+======== CPE IMA 4M/8m =====
+============================
+
+interface Ima-group<SLOT>/0/0
+set flow-stat interval 30
+ima-standard standard-v10 (1)
+#
+interface Ima-group<SLOT>/0/0.100
+description Collegamento alla rete Fastweb - TD <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+pvc 10/154
+service ubr <PCR UP> (2)
+map ip <IP WAN DATA PE> broadcast
+oam loopback up 5 down 5 retry-frequency 5 (3)
+#
+#
+interface Atm<SLOT>/0/0
+ima ima-group <SLOT>/0/0
+frame-format crc4-adm
+#
+interface Atm<SLOT>/0/1
+ima ima-group <SLOT>/0/0
+frame-format crc4-adm
+#
+interface Atm<SLOT>/0/2
+ima ima-group <SLOT>/0/0
+frame-format crc4-adm
+#
+interface Atm<SLOT>/0/3
+ima ima-group <SLOT>/0/0
+frame-format crc4-adm
+#
+(1) Nel caso in cui il vendor di attestazione non supporti la versione standard V1.0 bisogna configurare lo standard V1.1 (“ima-standard normal”)
+(2) PCR UP in kbps della linea. Si ricorda che PCR 1M corrisponde a 7680 kbps..
+(3) Comando necessario se la gestione delle celle OAM è atttivata anche sul PE.
+
+=============================
+======== CVP SHDSL 2M/4M=====
+=============================
+
+#
+#------------------Configurazione comune a tutti------------------------------
+set workmode slot <slot-id> shdsl atm
+#
+#
+#------------------Configurazione SHDSL WS 2 Mbps------------------------
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+shutdown
+shdsl annex b
+shdsl line-probing enable
+shdsl capability g-shdsl
+shdsl compatibility pmms long vendor normal filter normal
+shdsl rate auto
+undo shutdown
+#
+#---------Configurazione SHDSL WS 4 Mbps ---------------------------------
+interface ATM<SLOT>/0/1
+shutdown 
+#
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+shutdown 
+shdsl bind m-pair 2
+shdsl annex b
+shdsl line-probing disable
+shdsl capability g-shdsl
+shdsl rate maximum 2304
+shdsl rate minimum 2304
+undo shutdown 
+#
+interface ATM<SLOT>/0/1
+undo shutdown 
+#
+#------------------Configurazione comune a tutti------------------------------
+#
+interface ATM<SLOT>/0/2
+shutdown
+#
+interface ATM<SLOT>/0/3
+shutdown
+#
+interface ATM<SLOT>/0/0.100 p2p
+mtu 1500
+description Collegamento WAN SHDSL <ULL/WS> ID <TD Cliente> vs BRAS <BRAS HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+pvc 8/35
+service ubr <PCR UP>
+encapsulation aal5snap
+map ip <IP WAN DATA PE> broadcast
+#
+
+=================================
+======== SHDSL ULL 2M/4M ========
+=================================
+
+#
+#------------------Configurazione comune a tutti------------------------------
+set workmode slot <slot-id> shdsl atm
+#
+#
+#------------------Configurazione SHDSL ULL 2 Mbps-----------------------
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+shutdown
+shdsl annex b
+shdsl line-probing enable
+shdsl capability g-shdsl
+shdsl rate auto
+undo shutdown
+#
+#---------Configurazione SHDSL ULL 4 Mbps -------------------------------
+interface ATM<SLOT>/0/1
+shutdown
+#
+interface ATM<SLOT>/0/0
+description Connessione verso FASTWEB
+set flow-stat interval 30
+shutdown 
+shdsl bind m-pair 2
+shdsl annex b
+shdsl line-probing disable
+shdsl capability g-shdsl
+shdsl rate maximum 2048
+shdsl rate minimum 2048
+undo shutdown
+#
+interface ATM<SLOT>/0/1
+undo shutdown (3)
+#
+#------------------Configurazione comune a tutti------------------------------
+#
+interface ATM<SLOT>/0/2
+shutdown
+#
+interface ATM<SLOT>/0/3
+shutdown
+#
+interface Virtual-Ethernet0/0/100
+description Collegamento WAN ADSL <ULL/WS> ID <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+interface ATM<SLOT>/0/0.100 p2p
+description Collegamento WAN SHDSL <ULL/WS> ID <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+statistic enable inbound
+statistic enable outbound
+pvc 8/35
+service ubr <PCR UP>
+map bridge Virtual-Ethernet0/0/100
+encapsulation aal5snap
+#
+
+=======================================
+======== SHDSL 8M MODEM EXT ===========
+=======================================
+
+#
+interface GigabitEthernet0/0/0
+description Collegamento WAN SHDSL 8M ID <TD Cliente> vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+undo negotiation auto
+speed 10
+duplex full
+#
+
+==============================
+======== SHDSL EFM ===========
+==============================
+
+#
+#------------------Configurazione comune a tutti------------------------------
+#
+set workmode slot <slot-id> shdsl ptm
+#
+#------------------Configurazione SHDSL EFM 2 Mbps------------------------
+#
+# *NOTA OPERATIVA*: Nel caso si stia configurando una linea a # 2Mbit non è necessaria alcuna modifica sull’interfaccia.
+#
+#------------------Configurazione SHDSL EFM 4 Mbps------------------------
+#
+# *NOTA OPERATIVA*: è necessario effettuare uno shutdown di # tutte le interfacce Ethernet associate alla linea SHDSL EFM # (<Slot>/0/x) prima di effettuare qualsiasi modifica. (2)
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA2>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA3>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA4>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA1>
+shdsl bind efm 2 
+interface Ethernet<SLOT>/0/<PORTA1>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA2>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA3>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA4>
+undo shutdown 
+#
+#------------------Configurazione SHDSL EFM 8/10/12 Mbps---------------
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA2>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA3>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA4>
+shutdown
+interface Ethernet<SLOT>/0/<PORTA1>
+shdsl bind efm 4 
+interface Ethernet<SLOT>/0/<PORTA1>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA2>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA3>
+undo shutdown 
+interface Ethernet<SLOT>/0/<PORTA4>
+undo shutdown 
+#
+#
+#------------------Configurazione SHDSL EFM 8/10/12 Mbps---------------
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+shutdown
+shdsl bind efm 4
+undo shutdown 
+#
+#------------------Configurazione comune a tutti------------------------------
+#
+interface Ethernet<SLOT>/0/<PORTA1>
+description Connessione verso FASTWEB
+set flow-stat interval 30
+#
+interface Ethernet<SLOT>/0/<PORTA1>.<VLAN ID DATI> (1)
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI> (1)
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+#
+(1) Il valore di <VLAN ID DATI> è variabile in funzione del servizio:
+VPN: 100
+INTERNET: 90
+
+==============================
+======== VDSL BONDING ========
+==============================
+
+interface GigabitEthernet <SLOT/adaptor/PORTA>
+description Collegamento VDSL vs PE <PE HOSTNAME>
+set flow-stat interval 30
+undo negotiation auto
+duplex full
+speed 100
+#
+interface GigabitEthernet <SLOT/adaptor/PORTA>.<VLAN ID DATI> (1)
+description Collegamento Dati alla rete Fastweb
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+(1) Il valore di <VLAN ID DATI> è variabile in funzione del servizio:
+VPN: 100
+INTERNET: 90
+
+==============================
+======== VDSL SUBULL ========
+==============================
+
+#
+interface Ethernet<SLOT/adaptor/PORTA>
+description Collegamento VDSL vs PE <PE HOSTNAME>
+set flow-stat interval 30
+shutdown
+undo vdsl bind
+undo shutdown
+#
+interface Ethernet<SLOT/adaptor/PORTA>.<VLAN ID DATI>
+description Collegamento Dati alla rete Fastweb
+set flow-stat interval 30
+dot1q termination vid <VLAN ID DATI>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+statistic enable inbound
+statistic enable outbound
+#
+
+===============================
+======== FIBRA/SDH ============
+===============================
+
+#----------------------- Tramite Media Converter o porta a 100Mbps -----------------------
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>
+description Collegamento <FIBRA/SDH> alla rete Fastweb vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+combo-port {copper | fiber} (1)
+undo negotiation auto
+duplex full
+speed 100
+
+#
+#------------------------------ Tramite portante GigabitEthernet -------------------------------
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>
+description Collegamento <FIBRA/SDH> alla rete Fastweb vs PE <PE HOSTNAME>
+set flow-stat interval 30
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+combo-port {copper | fiber} (1)
+negotiation auto
+
+(1) solo nel caso di porte dual-purpose
+
+
+===============================
+======== NGN FTTH =============
+===============================
+
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>
+description Collegamento <FIBRA/SDH> alla rete Fastweb vs PE <PE HOSTNAME>
+set flow-stat interval 30
+negotiation auto
+#
+interface GigabitEthernet<SLOT/adaptor/PORTA>.<VLAN ID DATI> (3)
+description Collegamento <FIBRA/SDH> alla rete Fastweb vs PE <PE HOSTNAME>
+dot1q termination vid <VLAN ID DATI>
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+arp broadcast enable
+statistic enable inbound
+statistic enable outbound
+#
+(3) il valore di <VLAN ID DATI> è variabile in funzione del servizio:
+VPN: 100
+INTERNET: 90

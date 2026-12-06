@@ -1,0 +1,17 @@
+interface Serial <SLOT>/0/0
+ip address
+link-protocolo fr ietf              #rispondere Y alla domanda
+fr lmi type ansi
+flow-stat interval 30
+virtualbaudrate 2048000             #comando da dare con linea collegata
+invert receive-clock
+#
+interface Serial<SLOT>/0/0.100
+fr pvc-group serial<SLOT>/0/0.100
+fr dlci 65
+fr dlci 100
+fr ip precedence 65 2 7                 #verificare il dlci traffico pregiato
+fr ip precedence 100 0 1                #verificare il dlci best-effort
+fr map ip <IP WAN DATA PE> pvc-group serial<SLOT>/0/0.100 broadcast
+ip address <IP WAN DATA CPE> <WAN DATA NETWORK MASK>
+#

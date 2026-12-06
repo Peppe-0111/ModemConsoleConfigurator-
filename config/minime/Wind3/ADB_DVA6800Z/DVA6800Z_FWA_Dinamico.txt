@@ -1,0 +1,202 @@
+! ***** ATTENZIONE - TUTTE LE RIGHE PRECEDUTE DAL CARATTERE "!" SONO DEI COMMENTI CHE LA MACCHINA RICONOSCE COME TALI *****
+! ***** PERTANTO NON E' NECESSARIO RIMUOVERE TALI RIGHE *****
+interface
+dsl Line1 
+atm Link1
+ethLink Link2 
+ppp Interface1 
+
+username benvenutoazienda@megaoffice.it
+password ospite
+return
+
+management
+users
+user csadmin
+password smallbusiness#A#0000#A
+cliPrompt FWA
+enable
+return
+
+alg sip
+disable
+return
+
+voip
+sip
+noCallOnOthersFXS false
+exit
+profile Linea1
+sip
+proxyServer sme.vippbx.windtre.it
+registrarServer sme.vippbx.windtre.it
+outboundProxy sme.vippbx.windtre.it
+userAgentDomain windtre.it
+exit
+
+
+! ***** Se si vuole attivare la linea 1 togliere il carattere "!" dalla linea seguente
+enable
+
+
+line Line1
+
+! ***** SOSTITUIRE IL NUMERO "39012512345" CON QUELLO DEL CLIENTE *****
+directoryNumber 01
+sip
+authUsername 01
+
+
+! ***** SOSTITUIRE LA PASSWORD "pippo" CON QUELLA DEL CLIENTE *****
+authPassword pippo
+exit
+
+
+! *****SE SI VUOLE LA STESSA NUMERAZIONE SU ENTRAMBE LE FXS (DDI-BUNDLE), TOGLIERE IL CARATTERE "!", CARATTERE INIZIALE DELLA RIGA CHE SEGUE QUESTO COMMENTO*****
+! interface set 1,2
+
+
+callFeatures
+cw disable
+exit
+comfortNoise disable
+codec G.711MuLaw
+disable 
+exit
+codec G.711ALaw
+enable
+exit
+codec G.729
+enable
+exit
+
+! ***** Se si vuole attivare la linea 1 togliere il carattere "!" dalla linea seguente
+enable
+
+return
+
+
+! ***** SE NON PRESENTE UN'ALTRA NUMERAZIONE CANCELLARE IL BLOCCO DELLA "LINE2" *****
+
+
+! ***** INIZIO CONFIGURAZIONE LINE2 *****
+
+voip
+profile Linea1
+line Line2
+
+
+! ***** SOSTITUIRE IL NUMERO "39012500111" CON QUELLO DEL CLIENTE *****
+directoryNumber 02
+sip
+authUsername 02
+
+! ***** SOSTITUIRE LA PASSWORD "pippo" CON QUELLA DEL CLIENTE *****
+authPassword pippo
+
+exit
+
+! *****SE SI VUOLE LA STESSA NUMERAZIONE SU ENTRAMBE LE FXS (DDI-BUNDLE), TOGLIERE IL CARATTERE "!", CARATTERE INIZIALE DELLA RIGA CHE SEGUE QUESTO COMMENTO*****
+! interface set 1,2
+
+
+callFeatures
+cw disable
+exit
+comfortNoise disable
+codec G.711MuLaw
+disable 
+exit
+codec G.711ALaw
+enable
+exit
+codec G.729
+enable
+exit
+
+! ***** Se si vuole attivare la linea 2 togliere il carattere "!" dalla linea seguente
+!enable
+
+exit
+return
+
+! ***** FINE CONFIGURAZIONE LINE2 *****
+
+management
+tr069Agent 
+acs url http://acswind.wind.it:8016/TR069
+acs username hdm
+acs password hdm
+periodicInformInterval 86400
+connReq username libero
+connReq password TR069
+return
+
+
+!*********** CONFIGURARE OPTION66 E 160 PER PROVISIONING IPPHONE *******************
+
+bridging
+bridge Bridge1
+ip
+dhcpv4Server
+pool First\ Pool 
+option 66
+value String https://s2.officesmart.windtrebusiness.it:443/sip-ps/$MA.cfg
+enable
+exit
+option 160
+value String https://officesmart.windtrebusiness.it/sip-ps
+enable
+exit
+option 114
+value String https://officesmart.windtrebusiness.it/sip-ps
+enable
+return
+
+!*********** BRIDGE TELEFONI CON VLAN 100 ***********************
+
+bridging
+bridge Bridge\ IPPhone_100
+enable
+lanRouting enable 
+return
+
+
+
+
+!************** ATTIVAZIONE QoS PER CLIENT SOFTWARE (Per dare priorità ai pacchetti che arrivano dall’Accession Desktop) *******************
+
+qos
+add classificationRule Accession_Desktop
+classificationRule Accession_Desktop
+interface Bridge.1.Port1
+dstIp add 151.7.86.150/32
+dstIp add 151.7.81.102/32
+dscpMark value 46
+ethPrioMark value 5
+trafficClass new 20
+enable
+exit
+queue HP 
+trafficClass add 20[Accession_Desktop]
+return
+
+
+configSave
+exit
+
+! ***** ELIMINA OPTION66 SU THIRD POOL *****
+configure
+bridging
+bridge Bridge\ IPPhone_100
+ip BridgeIPPhone1
+dhcpv4Server
+pool Third\ Pool
+del option 66
+return
+exit
+system
+customerDefault save
+exit 
+system
+customerDefault save
