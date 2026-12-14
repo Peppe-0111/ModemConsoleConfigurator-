@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.app_logger import get_app_logger
 from app.credentials_manager import (
     STATE_LABELS,
     CredentialEntry,
@@ -324,6 +325,7 @@ class CredentialsDialog(QDialog):
             self._refresh_table()
             QMessageBox.information(self, "Importato", f"Importate {len(self._entries)} credenziali.")
         except Exception as exc:
+            get_app_logger().exception("CONFIG", f"Errore importazione credenziali: {exc}", exc)
             QMessageBox.critical(self, "Errore importazione", str(exc))
 
     def _export_file(self) -> None:
@@ -336,12 +338,14 @@ class CredentialsDialog(QDialog):
             self._manager.export_to(Path(path_str), self._entries)
             QMessageBox.information(self, "Esportato", f"Credenziali esportate in:\n{path_str}")
         except Exception as exc:
+            get_app_logger().exception("CONFIG", f"Errore esportazione credenziali: {exc}", exc)
             QMessageBox.critical(self, "Errore esportazione", str(exc))
 
     def _save_and_close(self) -> None:
         try:
             self._manager.save(self._entries)
         except OSError as exc:
+            get_app_logger().exception("CONFIG", f"Errore salvataggio credenziali: {exc}", exc)
             QMessageBox.critical(self, "Errore salvataggio", f"Impossibile salvare il file:\n{exc}")
             return
         self.accept()

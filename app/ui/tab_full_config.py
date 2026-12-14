@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.app_logger import get_app_logger
 from app.command_builder import (
     CommandBuildError,
     build_usb_config_copy_commands,
@@ -393,6 +394,7 @@ class FullConfigTab(QWidget):
             except UnicodeDecodeError:
                 content = raw.decode("cp1252", errors="replace")
         except OSError as exc:
+            get_app_logger().exception("CONFIG", f"Errore lettura file configurazione '{file_path}': {exc}", exc)
             QMessageBox.critical(self, "Errore lettura file", f"Impossibile leggere il file:\n{exc}")
             return
 
@@ -428,6 +430,7 @@ class FullConfigTab(QWidget):
             Path(out_path).write_text(text, encoding="utf-8")
             QMessageBox.information(self, "Salvato", f"File salvato correttamente in:\n{out_path}")
         except OSError as exc:
+            get_app_logger().exception("CONFIG", f"Errore salvataggio file configurazione '{out_path}': {exc}", exc)
             QMessageBox.critical(self, "Errore salvataggio", str(exc))
 
     def _populate_vars(self, text: str) -> None:

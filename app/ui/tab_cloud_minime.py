@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.app_logger import get_app_logger
 from app.cloud_client import CloudClientError, CloudMinimalClient
 from app.command_builder import (
     apply_minimal_network_params,
@@ -460,6 +461,7 @@ class CloudMinimeTab(QWidget):
     def _on_catalog_failed(self, error_msg: str) -> None:
         self.btn_sync.setEnabled(True)
         self.status_label.setText("Errore caricamento cloud.")
+        get_app_logger().error("CLOUD", f"Errore caricamento catalogo minime: {error_msg}")
         QMessageBox.warning(self, "Errore Cloud", error_msg)
 
     def _populate_table(self) -> None:
@@ -585,6 +587,7 @@ class CloudMinimeTab(QWidget):
 
     def _on_content_failed(self, error_msg: str) -> None:
         self.status_label.setText("Errore download configurazione.")
+        get_app_logger().error("CLOUD", f"Errore download configurazione minima: {error_msg}")
         QMessageBox.warning(self, "Errore download", error_msg)
 
     def _populate_placeholders(self, content: str) -> None:

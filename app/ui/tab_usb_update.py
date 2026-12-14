@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.app_logger import get_app_logger
 from app.command_builder import (
     CommandBuildError,
     build_tftp_lan_setup_commands,
@@ -1062,6 +1063,7 @@ class UsbUpdateTab(QWidget):
         self.btn_xm_cancel.setEnabled(False)
         self.xm_progress.setValue(100)
         self.xm_log.appendPlainText(f"[OK] Trasferimento XMODEM completato ({total_bytes} byte).")
+        get_app_logger().info("XMODEM", f"Trasferimento XMODEM completato ({total_bytes} byte).")
         kind = str(self.xm_type_combo.currentData() or "firmware")
         reboot_kind = "usb_config" if kind == "config" else "xmodem"
         self.reboot_prompt_requested.emit(
@@ -1073,6 +1075,7 @@ class UsbUpdateTab(QWidget):
         self.btn_xm_start.setEnabled(True)
         self.btn_xm_cancel.setEnabled(False)
         self.xm_log.appendPlainText(f"[ERRORE] {error_msg}")
+        get_app_logger().error("XMODEM", f"Errore trasferimento XMODEM: {error_msg}")
         QMessageBox.warning(self, "Errore XMODEM", error_msg)
 
     # ---- Azioni Console + Server TFTP Integrato (Huawei / Cisco / Aethra / Imola / TP-Link) ----
@@ -1202,6 +1205,7 @@ class UsbUpdateTab(QWidget):
         try:
             actual_port = srv.start()
         except Exception as exc:
+            get_app_logger().exception("TFTP", f"Impossibile avviare il server TFTP su UDP {port}: {exc}", exc)
             QMessageBox.critical(self, "Errore Server TFTP", str(exc))
             return False
 
@@ -1213,6 +1217,10 @@ class UsbUpdateTab(QWidget):
         )
         self.tftp_log.appendPlainText(
             f"[TFTP] Server avviato su porta UDP {actual_port}, pronto per '{Path(file_str).name}'."
+        )
+        get_app_logger().info(
+            "TFTP",
+            f"Server TFTP avviato su UDP {actual_port} ({Path(file_str).name}).",
         )
         return True
 
@@ -1261,6 +1269,13 @@ class UsbUpdateTab(QWidget):
 
     def _on_tftp_server_log(self, msg: str) -> None:
         self.tftp_log.appendPlainText(f"[TFTP] {msg}")
+        low = msg.lower()
+        if any(tok in low for tok in ("errore", "error", "timeout", "fallit", "failed", "rifiut")):
+            get_app_logger().error("TFTP", msg)
+        elif any(tok in low for tok in ("avviso", "warning", "ritent", "retry")):
+            get_app_logger().warning("TFTP", msg)
+        else:
+            get_app_logger().info("TFTP", msg)
 
     def _on_tftp_server_progress(self, sent: int, total: int) -> None:
         if total > 0:
@@ -1269,6 +1284,7 @@ class UsbUpdateTab(QWidget):
     def _on_tftp_server_completed(self, client_ip: str) -> None:
         self.tftp_progress.setValue(100)
         self.tftp_status_label.setText(f"Download TFTP completato dal router ({client_ip})!")
+        get_app_logger().info("TFTP", f"Download TFTP completato dal router ({client_ip}).")
 
     # ---- Azioni SSH + Server HTTP Locale (ADB VM B8802) ----
     def _pick_ssh_firmware(self) -> None:
@@ -1340,6 +1356,7 @@ class UsbUpdateTab(QWidget):
         try:
             actual_port = server.start()
         except Exception as exc:
+            get_app_logger().exception("HTTP", f"Impossibile avviare server HTTP locale: {exc}", exc)
             QMessageBox.critical(self, "Errore Server HTTP", f"Impossibile avviare il server HTTP locale:\n{exc}")
             return None
 
@@ -1423,6 +1440,11 @@ class UsbUpdateTab(QWidget):
 
     def _on_http_server_log(self, msg: str) -> None:
         self.ssh_log.appendPlainText(f"[HTTP] {msg}")
+        low = msg.lower()
+        if any(tok in low for tok in ("errore", "error", "timeout", "fallit", "failed", "404")):
+            get_app_logger().error("HTTP", msg)
+        else:
+            get_app_logger().info("HTTP", msg)
 
     def _on_http_server_progress(self, sent: int, total: int) -> None:
         if total > 0:
@@ -1432,6 +1454,7 @@ class UsbUpdateTab(QWidget):
     def _on_http_server_completed(self, client_ip: str) -> None:
         self.ssh_progress_bar.setValue(100)
         self.ssh_server_status.setText(f"Download completato dal modem ({client_ip})! Attendi il riavvio.")
+        get_app_logger().info("HTTP", f"Download HTTP completato dal modem ({client_ip}).")
 
     def cleanup(self) -> None:
         self.stop_local_http_server(silent=True)
@@ -1471,6 +1494,10 @@ class UsbUpdateTab(QWidget):
         self.btn_web_check.setEnabled(True)
         self.web_status_label.setText(msg)
         self.web_log.appendPlainText(f"[CHECK] {msg}")
+        if ok:
+            get_app_logger().info("WEB", f"Verifica WebGUI OK: {msg}")
+        else:
+            get_app_logger().warning("WEB", f"Verifica WebGUI fallita: {msg}")
 
     def _pick_web_firmware(self) -> None:
         path_str, _ = QFileDialog.getOpenFileName(
@@ -1548,6 +1575,7 @@ class UsbUpdateTab(QWidget):
         self.btn_upload_http.setEnabled(True)
         self.web_status_label.setText(f"Upload completato (HTTP {status}).")
         self.web_log.appendPlainText(f"[OK HTTP {status}] {snippet[:400]}")
+        get_app_logger().info("WEB", f"Upload firmware Web completato (HTTP {status}).", snippet[:400])
         QMessageBox.information(
             self,
             "Upload inviato",
@@ -1559,6 +1587,7 @@ class UsbUpdateTab(QWidget):
         self.btn_upload_http.setEnabled(True)
         self.web_status_label.setText("Upload HTTP fallito.")
         self.web_log.appendPlainText(f"[ERRORE] {error_msg}")
+        get_app_logger().error("WEB", f"Upload firmware HTTP fallito: {error_msg}")
         QMessageBox.warning(
             self,
             "Upload HTTP non riuscito",

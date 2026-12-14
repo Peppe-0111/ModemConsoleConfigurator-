@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from app import __app_name__, __version__
+from app.app_logger import ModemOutputErrorScanner, get_app_logger
 from app.auto_updater import (
     ReleaseInfo,
     UpdateError,
@@ -53,6 +54,7 @@ from app.settings_manager import SettingsManager
 from app.ui.credentials_dialog import CredentialsDialog
 from app.ui.tab_cloud_minime import CloudMinimeTab
 from app.ui.tab_full_config import FullConfigTab
+from app.ui.tab_logs import LogsTab
 from app.ui.tab_profiles import ProfilesSettingsTab
 from app.ui.tab_quick_config import QuickConfigTab
 from app.ui.tab_usb_update import UsbUpdateTab
@@ -262,6 +264,10 @@ class MainWindow(QMainWindow):
 
         self.settings_manager = SettingsManager()
         self.app_settings: AppSettings = self.settings_manager.load()
+        self.app_logger = get_app_logger()
+        if self.app_settings.log_directory:
+            self.app_logger.set_log_directory(Path(self.app_settings.log_directory))
+        self._modem_error_scanner = ModemOutputErrorScanner()
         self.profile_manager = ProfileManager()
         self.credentials_manager = CredentialsManager(
             Path(self.app_settings.credentials_file)
@@ -288,6 +294,8 @@ class MainWindow(QMainWindow):
         self._active_op_reboot_kind: str = ""
         self._active_op_already_reboots: bool = False
         self._active_op_had_save: bool = True
+        self._active_op_commands: list[str] = []
+        self._logs_tab_index: int = -1
 
         self.engine = SerialConsoleEngine(
             on_data=self.bridge.data_received.emit,
@@ -523,6 +531,18 @@ class MainWindow(QMainWindow):
         idx3 = self.tabs.addTab(self._wrap_scrollable(self.tab_quick), "4. Wi-Fi / LAN / Porte")
         self.tabs.setTabToolTip(idx3, "Moduli Rapidi: Wi-Fi, IP LAN + DHCP, Nuova VLAN, Porte Access/Trunk, Port Forwarding")
 
+        self.tab_logs = LogsTab(
+            app_logger=self.app_logger,
+            context_provider=self._get_diagnostic_context,
+            console_tail_provider=self._get_console_tail,
+        )
+        self.tab_logs.error_count_changed.connect(self._on_log_error_count_changed)
+        self._logs_tab_index = self.tabs.addTab(self.tab_logs, "5. Log & Errori")
+        self.tabs.setTabToolTip(
+            self._logs_tab_index,
+            "Registro completo degli errori dell'app, risposte di errore del modem e report diagnostici",
+        )
+
         self.tab_profiles = ProfilesSettingsTab(self.profile_manager, self.app_settings)
         self.tab_profiles.profiles_updated.connect(self._load_profiles_into_combo)
         self.tab_profiles.settings_saved.connect(self._save_settings)
@@ -667,6 +687,17 @@ class MainWindow(QMainWindow):
             else None
         )
         try:
+            target_desc = (
+                f"COM {self.conn_settings.port} @ {self.conn_settings.baudrate}"
+                if mode == "serial"
+                else f"{mode.upper()} {self.conn_settings.host}:{self.conn_settings.tcp_port}"
+            )
+            self.app_logger.info(
+                "CONNESSIONE",
+                f"Tentativo connessione: {target_desc}",
+                f"Profilo: {profile.name if profile else 'N/D'} | Auto-Login: {self.conn_settings.auto_login} | Stato: {self.conn_settings.device_state_hint}",
+            )
+            self._modem_error_scanner.reset()
             self.engine.connect(
                 self.conn_settings,
                 log_dir=log_dir,
@@ -675,6 +706,7 @@ class MainWindow(QMainWindow):
                 enter_privileged=enter_privileged,
             )
         except Exception as exc:
+            self.app_logger.exception("CONNESSIONE", f"Errore connessione: {exc}", exc)
             QMessageBox.critical(self, "Errore connessione", str(exc))
 
     # ---- Profili ----
@@ -744,6 +776,32 @@ class MainWindow(QMainWindow):
     def _save_settings(self, settings: AppSettings) -> None:
         self.app_settings = settings
         self.settings_manager.save(settings)
+        if settings.log_directory:
+            self.app_logger.set_log_directory(Path(settings.log_directory))
+
+    def _get_diagnostic_context(self) -> dict[str, str]:
+        profile = self._current_profile()
+        mode = str(self.conn_mode_combo.currentData() or self.conn_settings.mode)
+        if mode == "serial":
+            target = f"{self.port_combo.currentData() or self.conn_settings.port} @ {self.baud_combo.currentText()} baud"
+        else:
+            target = f"{self.lan_host_edit.text().strip()}:{self.lan_port_spin.value()}"
+        return {
+            "Profilo attivo": f"{profile.name} ({profile.id})" if profile else "Nessuno",
+            "Modalità": mode.upper(),
+            "Destinazione": target,
+            "Connesso": "Sì" if self.engine.is_connected else "No",
+            "Auto-Login": "Attivo" if self.chk_auto_login.isChecked() else "Disattivo",
+        }
+
+    def _get_console_tail(self) -> str:
+        return self.terminal.get_text() if hasattr(self, "terminal") else ""
+
+    def _on_log_error_count_changed(self, error_count: int) -> None:
+        if self._logs_tab_index < 0:
+            return
+        title = f"5. Log & Errori ({error_count})" if error_count > 0 else "5. Log & Errori"
+        self.tabs.setTabText(self._logs_tab_index, title)
 
     # ---- Invio comandi e gestione script ----
     def _ensure_connected(self) -> bool:
@@ -762,6 +820,7 @@ class MainWindow(QMainWindow):
         try:
             self.engine.send_line(line)
         except Exception as exc:
+            self.app_logger.exception("CONNESSIONE", f"Errore invio comando manuale: {exc}", exc)
             QMessageBox.warning(self, "Errore invio", str(exc))
 
     def _send_ctrl_c(self) -> None:
@@ -876,6 +935,7 @@ class MainWindow(QMainWindow):
         self._active_op_description = description
         self._active_op_reboot_kind = reboot_kind
         self._active_op_already_reboots = script_contains_reboot(lines)
+        self._active_op_commands = list(lines)
         self._active_op_had_save = any(
             l.strip().lower() in ("save", "write", "wr", "write memory", "write mem", "configsave")
             or l.strip().lower().startswith("save ")
@@ -883,6 +943,11 @@ class MainWindow(QMainWindow):
         )
 
         wait_note = " (attesa completamento attiva)" if wait_for_prompt else ""
+        self.app_logger.info(
+            "SCRIPT",
+            f"Avvio: {description} ({len(lines)} comandi){wait_note}",
+            "\n".join(lines[:40]) + ("\n..." if len(lines) > 40 else ""),
+        )
         self.terminal.append_system_message(f"Avvio: {description} ({len(lines)} comandi){wait_note}...")
         self.statusBar().showMessage(f"Invio in corso: {description}...")
         try:
@@ -896,8 +961,10 @@ class MainWindow(QMainWindow):
             )
         except Exception as exc:
             self._active_op_reboot_kind = ""
+            self._active_op_commands = []
             self.terminal.set_wait_state(False)
             self.tab_full.set_sending_state(False)
+            self.app_logger.exception("SCRIPT", f"Impossibile avviare script '{description}': {exc}", exc)
             QMessageBox.warning(self, "Impossibile inviare script", str(exc))
 
     def _ask_reboot_after_operation(
@@ -950,8 +1017,17 @@ class MainWindow(QMainWindow):
     # ---- Slot segnali dal motore console ----
     def _on_serial_data(self, text: str) -> None:
         self.terminal.append_output(text)
+        findings = self._modem_error_scanner.feed(text)
+        if findings:
+            profile = self._current_profile()
+            prof_label = profile.name if profile else "N/D"
+            op_label = self._active_op_description or "Sessione interattiva"
+            for level, line, context in findings:
+                details = f"Profilo: {prof_label}\nOperazione: {op_label}\n\nContesto output modem:\n{context}"
+                self.app_logger.log(level, "MODEM", line, details)
 
     def _on_serial_status(self, connected: bool, message: str) -> None:
+        self.app_logger.info("CONNESSIONE", message)
         if connected:
             self.status_badge.setText("● Connesso")
             self.status_badge.setObjectName("statusConnected")
@@ -976,10 +1052,16 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(message)
 
     def _on_serial_error(self, error_msg: str) -> None:
+        self.app_logger.error("CONNESSIONE", error_msg)
         self.terminal.append_system_message(f"ERRORE: {error_msg}")
         self.statusBar().showMessage(error_msg)
 
     def _on_login_event(self, message: str) -> None:
+        low = message.lower()
+        if any(tok in low for tok in ("fallit", "esaurit", "rifiutat", "errore", "timeout", "negat")):
+            self.app_logger.warning("AUTO-LOGIN", message)
+        else:
+            self.app_logger.info("AUTO-LOGIN", message)
         self.terminal.append_system_message(message)
         self.statusBar().showMessage(message)
 
@@ -1002,10 +1084,24 @@ class MainWindow(QMainWindow):
         reboot_kind = self._active_op_reboot_kind
         already_reboots = self._active_op_already_reboots
         had_save = self._active_op_had_save
+        op_cmds = list(self._active_op_commands)
         self._active_op_description = ""
         self._active_op_reboot_kind = ""
         self._active_op_already_reboots = False
         self._active_op_had_save = True
+        self._active_op_commands = []
+
+        if success:
+            self.app_logger.info("SCRIPT", f"Completato ({op_desc or 'script'}): {message}")
+        else:
+            is_cancelled = "annullat" in message.lower() or "interrott" in message.lower() and "errore" not in message.lower()
+            lvl = "WARNING" if is_cancelled else "ERROR"
+            cmd_details = (
+                "Comandi dello script:\n" + "\n".join(op_cmds[:40]) + ("\n..." if len(op_cmds) > 40 else "")
+                if op_cmds
+                else ""
+            )
+            self.app_logger.log(lvl, "SCRIPT", f"{op_desc or 'Script'}: {message}", cmd_details)
 
         if success and reboot_kind and not already_reboots and self.engine.is_connected:
             self._ask_reboot_after_operation(op_desc, reboot_kind, saved_config=had_save)
@@ -1155,9 +1251,11 @@ class MainWindow(QMainWindow):
                 current_version=__version__,
             )
         except UpdateError as exc:
+            self.app_logger.error("UPDATER", f"Impossibile applicare aggiornamento v{release.version}: {exc}")
             QMessageBox.warning(self, "Impossibile applicare l'aggiornamento", str(exc))
             return
 
+        self.app_logger.info("UPDATER", f"Avvio auto-aggiornamento verso v{release.version}.")
         self.statusBar().showMessage(f"Riavvio per completare l'aggiornamento a v{release.version}...")
         self.engine.disconnect()
         self.close()
@@ -1168,6 +1266,7 @@ class MainWindow(QMainWindow):
     def _on_update_up_to_date(self) -> None:
         self._close_update_progress_dialog()
         if self._update_manual_check:
+            self.app_logger.info("UPDATER", f"Nessun aggiornamento disponibile (versione corrente v{__version__}).")
             self.statusBar().showMessage(f"L'app è già aggiornata all'ultima versione (v{__version__}).")
             QMessageBox.information(
                 self,
@@ -1177,12 +1276,14 @@ class MainWindow(QMainWindow):
 
     def _on_update_failed(self, error_msg: str) -> None:
         self._close_update_progress_dialog()
+        self.app_logger.error("UPDATER", f"Controllo/download aggiornamento fallito: {error_msg}")
         if self._update_manual_check:
             self.statusBar().showMessage(f"Controllo aggiornamenti fallito: {error_msg}")
             QMessageBox.warning(self, "Errore controllo aggiornamenti", error_msg)
 
     def closeEvent(self, event) -> None:  # type: ignore[override]
         self._close_update_progress_dialog()
+        self.tab_logs.cleanup()
         self.tab_usb.cleanup()
         self.engine.disconnect()
         for worker in (
