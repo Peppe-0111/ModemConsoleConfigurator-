@@ -640,6 +640,18 @@ def build_reset_commands(profile: DeviceProfile, mode: str = "factory") -> list[
     return list(profile.cli.get("factory_reset", ["factory-reset", "y"]))
 
 
+def build_post_operation_reboot_commands(profile: DeviceProfile, operation_kind: str = "generic") -> list[str]:
+    """Restituisce i comandi CLI di riavvio da proporre dopo aggiornamento o configurazione CPE."""
+    kind = (operation_kind or "generic").strip().lower()
+    if kind == "usb_config_direct" and profile.templates.get("usb_config_reload_direct"):
+        return list(profile.templates["usb_config_reload_direct"])
+    if kind in ("usb_config", "tftp_config") and profile.templates.get("usb_config_reload"):
+        return list(profile.templates["usb_config_reload"])
+    if kind in ("usb_firmware", "tftp_firmware", "xmodem") and profile.templates.get("usb_reload"):
+        return list(profile.templates["usb_reload"])
+    return list(profile.cli.get("reboot_device", profile.templates.get("usb_reload", ["reboot"])))
+
+
 def build_tftp_lan_setup_commands(
     profile: DeviceProfile,
     interface: str = "",

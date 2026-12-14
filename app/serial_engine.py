@@ -35,6 +35,222 @@ VIRTUAL_PORT_ID = "SIMULATOR://VIRTUAL-CONSOLE"
 
 ANSI_ESCAPE_RE = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
 
+# Regex e helper per il rilevamento del prompt CLI e conferme interattive (Huawei/Cisco/Aethra/ADB/Imola/MikroTik/TP-Link)
+_NON_PROMPT_TOKENS = {
+    "[ok]",
+    "[done]",
+    "[confirm]",
+    "[y/n]",
+    "[yes/no]",
+    "[fail]",
+    "[failed]",
+    "[error]",
+    "<empty>",
+}
+
+CLI_PROMPT_RE = re.compile(
+    r"^(?:"
+    r"<[A-Za-z0-9][A-Za-z0-9_.\-@/()]{0,62}>"
+    r"|\[~?[A-Za-z0-9][A-Za-z0-9_.\-@/()]{0,62}\]"
+    r"|\[[A-Za-z0-9_.\-@/()]{1,62}\]\s*>"
+    r"|[A-Za-z0-9][A-Za-z0-9_.\-@/()~:$]{0,62}[>#]"
+    r")$"
+)
+
+YES_NO_PROMPT_RE = re.compile(
+    r"(?:\[y/n\]|\(y/n\)|\[yes/no\]|\(yes/no\))\s*:?\s*$",
+    re.IGNORECASE,
+)
+CONFIRM_ENTER_PROMPT_RE = re.compile(
+    r"(?:\[confirm\]"
+    r"|destination\s+filename\s*\[[^\]]*\]\s*\?"
+    r"|address\s+or\s+name\s+of\s+remote\s+host\s*\[[^\]]*\]\s*\?"
+    r"|source\s+filename\s*\[[^\]]*\]\s*\?)\s*$",
+    re.IGNORECASE,
+)
+
+TRANSFER_COMMAND_PREFIXES = (
+    "copy ",
+    "tftp ",
+    "download ",
+    "archive download-sw",
+    "firmware upgrade",
+    "firmwarefromhttp",
+    "firmwarefromtftp",
+    "configurationfromhttp",
+    "configuration load",
+    "loadconfigscript",
+    "/import ",
+    "/system backup load",
+)
+
+LONG_APPLY_COMMAND_PREFIXES = (
+    "startup system-software",
+    "startup patch",
+    "startup saved-configuration",
+    "patch load",
+    "patch active",
+    "patch run",
+    "boot system",
+    "/system routerboard upgrade",
+    "reset saved-configuration",
+)
+
+TRANSFER_ERROR_PATTERNS = (
+    "error: failed",
+    "error: the file",
+    "error: no enough",
+    "error: not enough",
+    "error: tftp",
+    "error: invalid",
+    "error: open",
+    "error: can't",
+    "error: cannot",
+    "tftp: timeout",
+    "tftp failed",
+    "transfer failed",
+    "failed to transfer",
+    "failed to copy",
+    "%error opening",
+    "%error copying",
+    "%error reading",
+    "%error writing",
+    "not enough space",
+    "no space left",
+    "file not found",
+    "no such file",
+    "download failed",
+    "connection timed out",
+)
+
+
+def is_confirmation_line(line: str) -> bool:
+    """Riconosce risposte brevi di conferma in uno script (Y/N/Yes/No o Invio vuoto)."""
+    return line.strip().lower() in ("", "y", "yes", "n", "no")
+
+
+def is_transfer_command(line: str) -> bool:
+    """Restituisce True se il comando avvia un trasferimento file (USB/TFTP/HTTP/download)."""
+    low = line.strip().lower()
+    return any(low.startswith(p) for p in TRANSFER_COMMAND_PREFIXES)
+
+
+def is_transfer_or_long_command(line: str) -> bool:
+    """Restituisce True se il comando richiede attesa del ritorno del prompt CLI prima di proseguire."""
+    low = line.strip().lower()
+    if not low:
+        return False
+    if is_transfer_command(low):
+        return True
+    if any(low.startswith(p) for p in LONG_APPLY_COMMAND_PREFIXES):
+        return True
+    if low in ("save", "write", "wr", "write memory", "write mem", "write erase", "configsave", "display startup"):
+        return True
+    if low.startswith(("save ", "display startup ")):
+        return True
+    return False
+
+
+def is_reboot_command(line: str) -> bool:
+    """Restituisce True se il comando riavvia il modem/router."""
+    low = line.strip().lower()
+    if not low:
+        return False
+    return (
+        low in ("reload", "reboot", "restart", "/system reboot")
+        or low.startswith(("reload ", "reboot ", "restart "))
+    )
+
+
+def script_contains_reboot(lines: list[str]) -> bool:
+    """Verifica se una lista di comandi contiene già un comando di riavvio."""
+    return any(is_reboot_command(line) for line in lines)
+
+
+def _last_line_tail(buf: str) -> str:
+    if not buf:
+        return ""
+    return re.split(r"[\r\n]", buf)[-1].strip()
+
+
+def has_cli_prompt(buf: str) -> bool:
+    """Verifica se il buffer console termina su un prompt CLI pronto a ricevere un nuovo comando."""
+    if not buf or ("\n" not in buf and "\r" not in buf):
+        return False
+    tail = _last_line_tail(buf)
+    if not tail or len(tail) > 68:
+        return False
+    if tail.lower() in _NON_PROMPT_TOKENS:
+        return False
+    if ": " in tail:
+        return False
+    return bool(CLI_PROMPT_RE.match(tail))
+
+
+def has_confirmation_prompt(buf: str) -> bool:
+    """Verifica se il buffer console è in attesa di una conferma [Y/N] / [confirm] / Destination filename."""
+    tail = _last_line_tail(buf)
+    if not tail:
+        return False
+    return bool(YES_NO_PROMPT_RE.search(tail) or CONFIRM_ENTER_PROMPT_RE.search(tail))
+
+
+def is_safe_auto_confirm_prompt(tail: str, cmd: str = "") -> str | None:
+    """Restituisce la risposta sicura ('Y', 'yes', '') per prompt di sovrascrittura/conferma, o None."""
+    if not tail:
+        return None
+    low = tail.lower()
+    # Mai confermare automaticamente operazioni distruttive non esplicite (es. Erase flash Cisco)
+    if any(danger in low for danger in ("erase", "format", "factory", "delete")):
+        return None
+
+    if YES_NO_PROMPT_RE.search(tail):
+        safe_hints = (
+            "overwrite",
+            "over write",
+            "already exists",
+            "exist",
+            "continue",
+            "are you sure",
+            "copy ",
+            "patch",
+            "save",
+        )
+        if any(h in low for h in safe_hints):
+            return "yes" if ("yes/no" in low) else "Y"
+        return None
+
+    if CONFIRM_ENTER_PROMPT_RE.search(tail):
+        if any(h in low for h in ("destination filename", "over write", "overwrite", "proceed")):
+            return ""
+        return None
+
+    return None
+
+
+def detect_command_error(buf: str, is_transfer: bool = False) -> str | None:
+    """Rileva errori chiari del router durante un trasferimento/comando critico."""
+    if not buf:
+        return None
+    low = buf.lower()
+    patterns = TRANSFER_ERROR_PATTERNS
+    if not is_transfer:
+        patterns = (
+            "error: failed",
+            "error: the file",
+            "error: invalid",
+            "file not found",
+            "no such file",
+            "%error",
+        )
+    for pat in patterns:
+        if pat in low:
+            for line in buf.splitlines():
+                if pat in line.lower():
+                    return line.strip()
+            return pat
+    return None
+
 # Costanti protocollo Telnet (RFC 854)
 TELNET_IAC = 255
 TELNET_DONT = 254
@@ -425,15 +641,15 @@ class VirtualConsoleTransport:
                 "    2  -rw-    12450112  Nov 20 2026 09:00:00  firmware-update-latest.bin",
                 "1945000000 bytes total (1884258048 bytes free)",
             ])
-        elif low.startswith(("copy ", "archive ", "startup ", "firmware ", "system upgrade")):
+        elif low.startswith(("copy ", "archive ", "startup ", "firmware ", "system upgrade", "tftp ", "download ", "patch ")):
             out_lines.extend([
-                "Avvio trasferimento/aggiornamento da USB...",
+                "Avvio trasferimento/aggiornamento...",
                 "!!!!!!!!!!!!!!!!!!!!!!!! [OK - 48291840 bytes]",
                 "Verifica checksum immagine: SUPERATA.",
             ])
         elif low in ("write memory", "wr", "save", "commit") or low.startswith("/system backup"):
             out_lines.append("Building configuration... [OK]")
-        elif low in ("reload", "reboot", "/system reboot"):
+        elif is_reboot_command(cmd):
             out_lines.append("Richiesta di riavvio ricevuta (simulazione).")
         elif low.startswith(("show running-config", "display current-configuration", "/export")):
             out_lines.extend([
@@ -479,9 +695,14 @@ class SerialConsoleEngine:
         self._received_any_data = threading.Event()
 
         self._script_thread: threading.Thread | None = None
+        self._script_running: bool = False
         self._script_cancel = threading.Event()
         self._script_pause = threading.Event()
         self._script_pause.set()
+        self._script_force_continue = threading.Event()
+        self._rx_cond = threading.Condition()
+        self._rx_wait_buf: str = ""
+        self._rx_seq: int = 0
 
         self._pager_prompts: list[str] = ["--More--", "-- More --", "---- More ----"]
         self._pager_key: str = " "
@@ -497,7 +718,8 @@ class SerialConsoleEngine:
 
     @property
     def is_sending_script(self) -> bool:
-        return self._script_thread is not None and self._script_thread.is_alive()
+        with self._lock:
+            return self._script_running
 
     @property
     def current_settings(self) -> ConnectionSettings:
@@ -743,6 +965,8 @@ class SerialConsoleEngine:
         if self._reader_thread and self._reader_thread.is_alive():
             self._reader_thread.join(timeout=1.0)
         self._reader_thread = None
+        with self._rx_cond:
+            self._rx_cond.notify_all()
         if self.on_status:
             self.on_status(False, "Disconnesso")
 
@@ -764,6 +988,10 @@ class SerialConsoleEngine:
                     self._received_any_data.set()
                     text = strip_ansi(chunk.decode("utf-8", errors="replace"))
                     self._record_log(text)
+                    with self._rx_cond:
+                        self._rx_wait_buf = (self._rx_wait_buf + text)[-8192:]
+                        self._rx_seq += 1
+                        self._rx_cond.notify_all()
                     if self.on_data:
                         self.on_data(text)
                     if self._auto_pager and any(p in text for p in self._pager_prompts):
@@ -827,53 +1055,308 @@ class SerialConsoleEngine:
         self._reader_pause_req.clear()
         self._reader_is_paused.clear()
 
+    def _clear_wait_buffer(self) -> None:
+        with self._rx_cond:
+            self._rx_wait_buf = ""
+
+    def _sleep_cancellable(self, seconds: float) -> None:
+        slept = 0.0
+        while slept < seconds and not self._script_cancel.is_set():
+            step = min(0.05, seconds - slept)
+            time.sleep(step)
+            slept += step
+
+    def _wait_for_confirmation_or_prompt(self, timeout_s: float = 3.0) -> str:
+        """Attende brevemente una richiesta [Y/N]/[confirm] oppure il ritorno diretto del prompt CLI.
+
+        Restituisce: 'confirm' | 'prompt' | 'timeout' | 'cancelled'
+        """
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if self._script_cancel.is_set() or not self.is_connected:
+                return "cancelled"
+            if self._script_force_continue.is_set():
+                return "confirm"
+            with self._rx_cond:
+                buf = self._rx_wait_buf
+                if has_confirmation_prompt(buf):
+                    return "confirm"
+                if has_cli_prompt(buf):
+                    return "prompt"
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self._rx_cond.wait(timeout=min(0.15, remaining))
+        return "timeout"
+
+    def _wait_for_command_completion(
+        self,
+        cmd: str,
+        is_transfer: bool,
+        timeout_s: float,
+        settle_delay_s: float,
+        on_wait_state: Callable[[bool, str], None] | None,
+    ) -> tuple[str, str]:
+        """Attende che un comando lungo (copy/tftp/download/startup/save) termini e torni il prompt CLI.
+
+        Gestisce automaticamente eventuali richieste sicure di sovrascrittura/conferma e rileva errori.
+        Restituisce: ('ok' | 'error' | 'timeout' | 'cancelled', detail)
+        """
+        start_ts = time.monotonic()
+        deadline = start_ts + max(5.0, timeout_s)
+        self._script_force_continue.clear()
+        kind_label = "trasferimento" if is_transfer else "operazione"
+
+        if on_wait_state:
+            on_wait_state(True, f"In attesa completamento {kind_label}: {cmd}")
+
+        last_status_ts = start_ts
+        try:
+            while time.monotonic() < deadline:
+                if self._script_cancel.is_set() or not self.is_connected:
+                    return ("cancelled", "")
+                if self._script_force_continue.is_set():
+                    self._script_force_continue.clear()
+                    return ("ok", "Proseguito manualmente dall'utente.")
+
+                with self._rx_cond:
+                    buf = self._rx_wait_buf
+                    seq = self._rx_seq
+
+                tail = _last_line_tail(buf)
+                auto_ans = is_safe_auto_confirm_prompt(tail, cmd)
+                if auto_ans is not None:
+                    self._clear_wait_buffer()
+                    self.send_line(auto_ans)
+                    if on_wait_state:
+                        ans_lbl = "<Invio>" if auto_ans == "" else auto_ans
+                        on_wait_state(True, f"Conferma automatica '{ans_lbl}' inviata, attesa completamento: {cmd}")
+                    continue
+
+                if has_cli_prompt(buf):
+                    # Attende un breve istante di assestamento per evitare falsi positivi durante lo streaming
+                    settle_end = time.monotonic() + max(0.02, settle_delay_s)
+                    settled = True
+                    while time.monotonic() < settle_end:
+                        if self._script_cancel.is_set() or not self.is_connected:
+                            return ("cancelled", "")
+                        if self._script_force_continue.is_set():
+                            self._script_force_continue.clear()
+                            return ("ok", "Proseguito manualmente dall'utente.")
+                        with self._rx_cond:
+                            if self._rx_seq != seq:
+                                settled = False
+                                break
+                            rem = settle_end - time.monotonic()
+                            if rem > 0:
+                                self._rx_cond.wait(timeout=min(0.05, rem))
+                    if settled:
+                        with self._rx_cond:
+                            final_buf = self._rx_wait_buf
+                        if has_cli_prompt(final_buf):
+                            err = detect_command_error(final_buf, is_transfer=is_transfer)
+                            if err:
+                                return ("error", err)
+                            return ("ok", "")
+                    continue
+
+                now = time.monotonic()
+                if on_wait_state and (now - last_status_ts) >= 3.0:
+                    elapsed = int(now - start_ts)
+                    last_status_ts = now
+                    on_wait_state(True, f"In attesa completamento {kind_label} ({elapsed}s): {cmd}")
+
+                with self._rx_cond:
+                    if self._rx_seq == seq:
+                        self._rx_cond.wait(timeout=0.25)
+
+            return ("timeout", f"Timeout attesa completamento comando: {cmd}")
+        finally:
+            if on_wait_state:
+                on_wait_state(False, "")
+
+    def _wait_reboot_confirmations(self, cmd: str, timeout_s: float = 3.0) -> None:
+        """Gestisce eventuali prompt interattivi dopo un comando di riavvio (es. Huawei reboot fast / Cisco reload)."""
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if self._script_cancel.is_set() or not self.is_connected:
+                return
+            with self._rx_cond:
+                buf = self._rx_wait_buf
+                seq = self._rx_seq
+            recent_low = buf[-400:].lower()
+            if any(
+                tok in recent_low
+                for tok in ("is rebooting", "system is rebooting", "restarting", "reloading", "richiesta di riavvio")
+            ):
+                return
+            tail = _last_line_tail(buf)
+            tail_low = tail.lower()
+            if YES_NO_PROMPT_RE.search(tail):
+                if any(tok in recent_low for tok in ("will be saved", "has been modified", "save?", "save ")):
+                    ans = "no" if "yes/no" in tail_low else "N"
+                    self._clear_wait_buffer()
+                    self.send_line(ans)
+                    deadline = time.monotonic() + 2.5
+                    continue
+                if any(tok in recent_low for tok in ("reboot", "reload", "restart", "continue")):
+                    ans = "yes" if "yes/no" in tail_low else "Y"
+                    self._clear_wait_buffer()
+                    self.send_line(ans)
+                    self._sleep_cancellable(0.25)
+                    return
+            elif CONFIRM_ENTER_PROMPT_RE.search(tail):
+                if any(tok in recent_low for tok in ("reload", "reboot", "restart", "proceed")):
+                    self._clear_wait_buffer()
+                    self.send_line("")
+                    self._sleep_cancellable(0.25)
+                    return
+
+            with self._rx_cond:
+                if self._rx_seq == seq:
+                    rem = deadline - time.monotonic()
+                    if rem <= 0:
+                        break
+                    self._rx_cond.wait(timeout=min(0.15, rem))
+
     def send_script(
         self,
         lines: list[str],
         delay_ms: int | None = None,
         on_progress: Callable[[int, int, str], None] | None = None,
         on_finished: Callable[[bool, str], None] | None = None,
+        wait_for_prompt: bool = False,
+        on_wait_state: Callable[[bool, str], None] | None = None,
+        prompt_timeout_s: float = 900.0,
+        settle_delay_s: float = 0.30,
     ) -> None:
-        """Invia una lista di comandi riga per riga in un thread dedicato."""
+        """Invia una lista di comandi riga per riga in un thread dedicato.
+
+        Se wait_for_prompt=True, attende il completamento sul modem (ritorno del prompt CLI)
+        dopo trasferimenti (copy/tftp/download) e comandi lenti (startup/patch/save) prima
+        di inviare i comandi successivi.
+        """
         if not self.is_connected:
             raise RuntimeError("Connettere prima il router (Cavo Console COM, LAN Telnet/SSH o Simulatore).")
-        if self.is_sending_script:
-            raise RuntimeError("È già in corso l'invio di un altro script. Attendere o interrompere.")
+        with self._lock:
+            if self._script_running:
+                raise RuntimeError("È già in corso l'invio di un altro script. Attendere o interrompere.")
+            self._script_running = True
 
         effective_delay = self._settings.line_delay_ms if delay_ms is None else max(0, int(delay_ms))
         self._script_cancel.clear()
         self._script_pause.set()
+        self._script_force_continue.clear()
 
         def _worker() -> None:
             total = len(lines)
+            finished_ok = True
+            finished_msg = f"Completato invio di {total} comandi."
             try:
-                for idx, line in enumerate(lines, start=1):
+                idx = 0
+                while idx < total:
                     while not self._script_pause.is_set():
                         if self._script_cancel.is_set():
                             break
                         time.sleep(0.05)
 
                     if self._script_cancel.is_set():
-                        if on_finished:
-                            on_finished(False, f"Invio interrotto dall'utente alla riga {idx - 1}/{total}.")
+                        finished_ok = False
+                        finished_msg = f"Invio interrotto dall'utente alla riga {idx}/{total}."
                         return
+
+                    line = lines[idx]
+                    long_cmd = wait_for_prompt and is_transfer_or_long_command(line)
+                    reboot_cmd = wait_for_prompt and is_reboot_command(line)
+
+                    if long_cmd or reboot_cmd:
+                        self._clear_wait_buffer()
+                        self.send_line(line)
+                        if on_progress:
+                            on_progress(idx + 1, total, line)
+
+                        is_xfer = is_transfer_command(line)
+                        cmd_timeout = prompt_timeout_s if is_xfer else min(prompt_timeout_s, 120.0)
+                        already_at_prompt = False
+
+                        # Se la riga successiva è una conferma esplicita (es. 'Y' o '' dopo copy/save/reload)
+                        if idx + 1 < total and is_confirmation_line(lines[idx + 1]):
+                            state = self._wait_for_confirmation_or_prompt(timeout_s=3.0)
+                            if state == "cancelled":
+                                finished_ok = False
+                                finished_msg = f"Invio interrotto dall'utente alla riga {idx + 1}/{total}."
+                                return
+                            idx += 1
+                            confirm_line = lines[idx]
+                            if state == "prompt":
+                                # Il dispositivo ha già completato senza chiedere conferma (es. simulatore o file diretto)
+                                already_at_prompt = True
+                                if on_progress:
+                                    on_progress(idx + 1, total, confirm_line)
+                            else:
+                                self._clear_wait_buffer()
+                                self.send_line(confirm_line)
+                                if on_progress:
+                                    on_progress(idx + 1, total, confirm_line)
+
+                        if long_cmd:
+                            if already_at_prompt:
+                                with self._rx_cond:
+                                    err = detect_command_error(self._rx_wait_buf, is_transfer=is_xfer)
+                                if err:
+                                    finished_ok = False
+                                    finished_msg = (
+                                        f"Errore rilevato dal modem durante '{line}': {err}. "
+                                        "Operazione interrotta prima dei comandi successivi."
+                                    )
+                                    return
+                            else:
+                                status, detail = self._wait_for_command_completion(
+                                    cmd=line,
+                                    is_transfer=is_xfer,
+                                    timeout_s=cmd_timeout,
+                                    settle_delay_s=settle_delay_s,
+                                    on_wait_state=on_wait_state,
+                                )
+                                if status == "cancelled":
+                                    finished_ok = False
+                                    finished_msg = f"Invio interrotto dall'utente durante '{line}'."
+                                    return
+                                if status == "error":
+                                    finished_ok = False
+                                    finished_msg = (
+                                        f"Errore rilevato dal modem durante '{line}': {detail}. "
+                                        "Operazione interrotta prima di impostare IOS/patch/configurazione."
+                                    )
+                                    return
+                                if status == "timeout":
+                                    finished_ok = False
+                                    finished_msg = detail
+                                    return
+                        elif reboot_cmd and not already_at_prompt:
+                            self._wait_reboot_confirmations(line, timeout_s=3.0)
+
+                        idx += 1
+                        if effective_delay > 0 and idx < total:
+                            self._sleep_cancellable(effective_delay / 1000.0)
+                        continue
 
                     self.send_line(line)
                     if on_progress:
-                        on_progress(idx, total, line)
+                        on_progress(idx + 1, total, line)
+                    idx += 1
                     if effective_delay > 0 and idx < total:
-                        slept = 0.0
-                        target = effective_delay / 1000.0
-                        while slept < target and not self._script_cancel.is_set():
-                            step = min(0.05, target - slept)
-                            time.sleep(step)
-                            slept += step
-
-                if on_finished:
-                    on_finished(True, f"Completato invio di {total} comandi.")
+                        self._sleep_cancellable(effective_delay / 1000.0)
             except Exception as exc:
+                if on_wait_state:
+                    on_wait_state(False, "")
+                finished_ok = False
+                finished_msg = f"Errore durante l'invio: {exc}"
+            finally:
+                with self._lock:
+                    self._script_running = False
                 if on_finished:
-                    on_finished(False, f"Errore durante l'invio: {exc}")
+                    on_finished(finished_ok, finished_msg)
 
         self._script_thread = threading.Thread(target=_worker, name="ConsoleScriptSender", daemon=True)
         self._script_thread.start()
@@ -884,6 +1367,14 @@ class SerialConsoleEngine:
     def resume_script(self) -> None:
         self._script_pause.set()
 
+    def force_continue_script(self) -> None:
+        """Forza il proseguimento immediato se lo script è in attesa del completamento/prompt del router."""
+        self._script_force_continue.set()
+        with self._rx_cond:
+            self._rx_cond.notify_all()
+
     def cancel_script(self) -> None:
         self._script_cancel.set()
         self._script_pause.set()
+        with self._rx_cond:
+            self._rx_cond.notify_all()

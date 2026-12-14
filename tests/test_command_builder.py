@@ -13,6 +13,7 @@ from app.command_builder import (
     build_lan_vlan_commands,
     build_port_forward_commands,
     build_port_mode_commands,
+    build_post_operation_reboot_commands,
     build_reset_commands,
     build_tftp_lan_setup_commands,
     build_usb_config_copy_commands,
@@ -96,7 +97,7 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("startup system-software usb0:/ar2200.cc", huawei_direct)
 
     def test_usb_full_config_copy_per_vendor(self) -> None:
-        # Huawei: copy usb0:/ -> flash:/ + startup saved-configuration + reboot (N, Y)
+        # Huawei: copy usb0:/ -> flash:/ + startup saved-configuration + reboot fast
         self.assertEqual(build_usb_config_list_commands(self.huawei, "usb0:/"), ["dir usb0:/"])
         hw_cmds = build_usb_config_copy_commands(
             self.huawei,
@@ -104,7 +105,7 @@ class TestCommandBuilder(unittest.TestCase):
         )
         self.assertIn("copy usb0:/13143700.cfg flash:/13143700.cfg", hw_cmds)
         self.assertIn("startup saved-configuration flash:/13143700.cfg", hw_cmds)
-        self.assertEqual(hw_cmds[-3:], ["reboot", "N", "Y"])
+        self.assertEqual(hw_cmds[-1:], ["reboot fast"])
 
         # Aethra: download from-disk f:cliente.usr userconf + restart no-save-conf
         ae_cmds = build_usb_config_copy_commands(
@@ -152,12 +153,21 @@ class TestCommandBuilder(unittest.TestCase):
     def test_factory_reset_and_reboot_commands_per_vendor(self) -> None:
         self.assertEqual(
             build_reset_commands(self.huawei, "factory"),
-            ["reset saved-configuration", "Y", "reboot", "N", "Y"],
+            ["reset saved-configuration", "Y", "reboot fast"],
         )
-        self.assertEqual(build_reset_commands(self.huawei, "reboot"), ["reboot", "Y"])
+        self.assertEqual(build_reset_commands(self.huawei, "reboot"), ["reboot fast"])
+        self.assertEqual(build_post_operation_reboot_commands(self.huawei, "usb_firmware"), ["reboot fast"])
+        self.assertEqual(build_post_operation_reboot_commands(self.huawei, "tftp_config"), ["reboot fast"])
+        self.assertEqual(build_post_operation_reboot_commands(self.huawei, "config"), ["reboot fast"])
         self.assertIn("restart restore-default-conf", build_reset_commands(self.aethra, "factory"))
+        self.assertEqual(build_post_operation_reboot_commands(self.aethra, "usb_config"), ["restart no-save-conf"])
+        self.assertEqual(
+            build_post_operation_reboot_commands(self.aethra, "usb_config_direct"),
+            ["restart restore-default-conf"],
+        )
         self.assertIn("write erase", build_reset_commands(self.cisco, "factory"))
         self.assertIn("reload", build_reset_commands(self.cisco, "reboot"))
+        self.assertEqual(build_post_operation_reboot_commands(self.cisco, "tftp_firmware"), ["reload", ""])
         self.assertTrue(any("reset-configuration" in c for c in build_reset_commands(self.mikrotik, "factory")))
         self.assertEqual(build_reset_commands(self.adb, "reboot"), ["system", "reboot"])
         self.assertEqual(build_reset_commands(self.adb, "factory"), ["system", "restore defaultSettings"])

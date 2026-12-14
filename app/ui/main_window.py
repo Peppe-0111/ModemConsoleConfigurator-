@@ -44,11 +44,11 @@ from app.auto_updater import (
     is_frozen_windows_exe,
     launch_windows_self_update,
 )
-from app.command_builder import build_reset_commands
+from app.command_builder import build_post_operation_reboot_commands, build_reset_commands
 from app.credentials_manager import CredentialsManager
 from app.models import AppSettings, ConnectionSettings, DeviceProfile
 from app.profile_manager import ProfileManager
-from app.serial_engine import SerialConsoleEngine, list_available_ports
+from app.serial_engine import SerialConsoleEngine, list_available_ports, script_contains_reboot
 from app.settings_manager import SettingsManager
 from app.ui.credentials_dialog import CredentialsDialog
 from app.ui.tab_cloud_minime import CloudMinimeTab
@@ -67,6 +67,7 @@ class SerialSignalBridge(QObject):
     error_occurred = Signal(str)
     login_event = Signal(str)
     script_progress = Signal(int, int, str)
+    script_wait_state = Signal(bool, str)
     script_finished = Signal(bool, str)
 
 
@@ -280,7 +281,13 @@ class MainWindow(QMainWindow):
         self.bridge.error_occurred.connect(self._on_serial_error)
         self.bridge.login_event.connect(self._on_login_event)
         self.bridge.script_progress.connect(self._on_script_progress)
+        self.bridge.script_wait_state.connect(self._on_script_wait_state)
         self.bridge.script_finished.connect(self._on_script_finished)
+
+        self._active_op_description: str = ""
+        self._active_op_reboot_kind: str = ""
+        self._active_op_already_reboots: bool = False
+        self._active_op_had_save: bool = True
 
         self.engine = SerialConsoleEngine(
             on_data=self.bridge.data_received.emit,
@@ -489,11 +496,13 @@ class MainWindow(QMainWindow):
 
         self.tab_usb = UsbUpdateTab(credentials_manager=self.credentials_manager, engine=self.engine)
         self.tab_usb.send_commands_requested.connect(self._send_commands_default_delay)
+        self.tab_usb.send_operation_requested.connect(self._send_operation_default_delay)
+        self.tab_usb.reboot_prompt_requested.connect(self._ask_reboot_after_operation)
         idx0 = self.tabs.addTab(self._wrap_scrollable(self.tab_usb), "1. Aggiornamento")
         self.tabs.setTabToolTip(idx0, "Aggiornamento Firmware & Config via USB / Solo Console XMODEM / TFTP / SSH / Web")
 
         self.tab_cloud = CloudMinimeTab(self.app_settings)
-        self.tab_cloud.send_commands_requested.connect(self._send_commands_default_delay)
+        self.tab_cloud.send_commands_requested.connect(self._send_minimal_config_commands)
         self.tab_cloud.settings_changed.connect(self._save_settings)
         idx1 = self.tabs.addTab(self._wrap_scrollable(self.tab_cloud), "2. Minime")
         self.tabs.setTabToolTip(idx1, "Generatore Unificato Minime & Archivio File Fastweb / Vodafone / Wind3 / TIM")
@@ -501,6 +510,7 @@ class MainWindow(QMainWindow):
         self.tab_full = FullConfigTab()
         self.tab_full.send_script_requested.connect(self._send_commands_with_delay)
         self.tab_full.send_commands_requested.connect(self._send_commands_default_delay)
+        self.tab_full.send_operation_requested.connect(self._send_operation_with_delay)
         self.tab_full.pause_requested.connect(self.engine.pause_script)
         self.tab_full.resume_requested.connect(self.engine.resume_script)
         self.tab_full.cancel_requested.connect(self.engine.cancel_script)
@@ -529,6 +539,8 @@ class MainWindow(QMainWindow):
         self.terminal.trigger_auto_login_requested.connect(self._trigger_auto_login)
         self.terminal.save_device_config_requested.connect(self._save_device_config)
         self.terminal.reset_device_requested.connect(self._open_reset_modem_dialog)
+        self.terminal.force_continue_requested.connect(self._force_continue_script)
+        self.terminal.cancel_script_requested.connect(self.engine.cancel_script)
         splitter.addWidget(self.terminal)
 
         splitter.setSizes([720, 480])
@@ -784,10 +796,16 @@ class MainWindow(QMainWindow):
             if dlg.is_factory_mode()
             else f"Riavvio Modem ({profile.vendor})"
         )
-        # Usa un ritardo un po' più ampio (700 ms) così il modem ha tempo di mostrare le conferme [Y/N]
+        # Usa un ritardo un po' più ampio (700 ms) e attesa prompt così il modem completa reset/conferme [Y/N]
         if dlg.rearm_auto_login() and self.engine._auto_login is not None:
             self.engine._auto_login.reset()
-        self._send_commands_with_delay(cmds, max(700, self.conn_settings.line_delay_ms), label)
+        self._send_commands_with_delay(
+            cmds,
+            max(700, self.conn_settings.line_delay_ms),
+            label,
+            wait_for_prompt=True,
+            reboot_kind="",
+        )
 
     def _read_running_config(self) -> None:
         profile = self._current_profile()
@@ -799,10 +817,73 @@ class MainWindow(QMainWindow):
     def _send_commands_default_delay(self, lines: list[str], description: str) -> None:
         self._send_commands_with_delay(lines, self.conn_settings.line_delay_ms, description)
 
-    def _send_commands_with_delay(self, lines: list[str], delay_ms: int, description: str) -> None:
+    def _send_minimal_config_commands(self, lines: list[str], description: str) -> None:
+        self._send_commands_with_delay(
+            lines,
+            self.conn_settings.line_delay_ms,
+            description,
+            wait_for_prompt=True,
+            reboot_kind="config",
+        )
+
+    def _send_operation_default_delay(
+        self,
+        lines: list[str],
+        description: str,
+        wait_for_prompt: bool,
+        reboot_kind: str,
+    ) -> None:
+        self._send_commands_with_delay(
+            lines,
+            self.conn_settings.line_delay_ms,
+            description,
+            wait_for_prompt=wait_for_prompt,
+            reboot_kind=reboot_kind,
+        )
+
+    def _send_operation_with_delay(
+        self,
+        lines: list[str],
+        delay_ms: int,
+        description: str,
+        wait_for_prompt: bool,
+        reboot_kind: str,
+    ) -> None:
+        effective_delay = self.conn_settings.line_delay_ms if delay_ms < 0 else delay_ms
+        self._send_commands_with_delay(
+            lines,
+            effective_delay,
+            description,
+            wait_for_prompt=wait_for_prompt,
+            reboot_kind=reboot_kind,
+        )
+
+    def _force_continue_script(self) -> None:
+        self.terminal.append_system_message("Proseguimento manuale richiesto dall'utente...")
+        self.engine.force_continue_script()
+
+    def _send_commands_with_delay(
+        self,
+        lines: list[str],
+        delay_ms: int,
+        description: str,
+        wait_for_prompt: bool = False,
+        reboot_kind: str = "",
+    ) -> None:
         if not self._ensure_connected():
+            self.tab_full.set_sending_state(False)
             return
-        self.terminal.append_system_message(f"Avvio: {description} ({len(lines)} comandi)...")
+        self._active_op_description = description
+        self._active_op_reboot_kind = reboot_kind
+        self._active_op_already_reboots = script_contains_reboot(lines)
+        self._active_op_had_save = any(
+            l.strip().lower() in ("save", "write", "wr", "write memory", "write mem", "configsave")
+            or l.strip().lower().startswith("save ")
+            for l in lines
+        )
+
+        wait_note = " (attesa completamento attiva)" if wait_for_prompt else ""
+        self.terminal.append_system_message(f"Avvio: {description} ({len(lines)} comandi){wait_note}...")
         self.statusBar().showMessage(f"Invio in corso: {description}...")
         try:
             self.engine.send_script(
@@ -810,10 +891,61 @@ class MainWindow(QMainWindow):
                 delay_ms=delay_ms,
                 on_progress=self.bridge.script_progress.emit,
                 on_finished=self.bridge.script_finished.emit,
+                wait_for_prompt=wait_for_prompt,
+                on_wait_state=self.bridge.script_wait_state.emit if wait_for_prompt else None,
             )
         except Exception as exc:
+            self._active_op_reboot_kind = ""
+            self.terminal.set_wait_state(False)
             self.tab_full.set_sending_state(False)
             QMessageBox.warning(self, "Impossibile inviare script", str(exc))
+
+    def _ask_reboot_after_operation(
+        self,
+        description: str,
+        reboot_kind: str,
+        saved_config: bool = True,
+    ) -> None:
+        """Chiede all'utente se vuole riavviare il modem per applicare le modifiche/aggiornamenti."""
+        if not self.engine.is_connected:
+            return
+        profile = self._current_profile()
+        if not profile:
+            return
+        reboot_cmds = build_post_operation_reboot_commands(profile, reboot_kind)
+        if not reboot_cmds:
+            return
+
+        cmd_preview = "\n".join(f"  {c if c else '<Invio>'}" for c in reboot_cmds)
+        extra_note = ""
+        if reboot_kind == "config" and not saved_config and "huawei" in profile.id.lower():
+            extra_note = (
+                "\n\nNota Huawei: 'reboot fast' riavvia senza salvare modifiche non salvate "
+                "(assicurati che la configurazione sia stata salvata con 'save')."
+            )
+
+        reply = QMessageBox.question(
+            self,
+            "Operazione completata — Riavvio Modem",
+            f"Operazione completata: {description}.\n\n"
+            f"Vuoi effettuare il riavvio del modem ({profile.vendor}) per applicare le modifiche?\n\n"
+            f"Comandi che verranno inviati:\n{cmd_preview}{extra_note}",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            self.statusBar().showMessage(f"{description}: completata (riavvio rinviato dall'utente).")
+            return
+
+        if self.engine._auto_login is not None:
+            self.engine._auto_login.reset()
+        self._send_commands_with_delay(
+            reboot_cmds,
+            max(500, self.conn_settings.line_delay_ms),
+            f"Riavvio Modem ({profile.vendor})",
+            wait_for_prompt=True,
+            reboot_kind="",
+        )
 
     # ---- Slot segnali dal motore console ----
     def _on_serial_data(self, text: str) -> None:
@@ -831,6 +963,7 @@ class MainWindow(QMainWindow):
             self.btn_connect.setText("Connetti")
             self.btn_connect.setObjectName("primaryButton")
             self.tab_full.set_sending_state(False)
+            self.terminal.set_wait_state(False)
 
         for w in (self.status_badge, self.btn_connect):
             w.style().unpolish(w)
@@ -854,10 +987,34 @@ class MainWindow(QMainWindow):
         self.tab_full.update_progress(current, total, line)
         self.statusBar().showMessage(f"Invio riga {current}/{total}: {line[:60]}")
 
+    def _on_script_wait_state(self, waiting: bool, message: str) -> None:
+        self.terminal.set_wait_state(waiting, message)
+        if waiting and message:
+            self.statusBar().showMessage(message)
+
     def _on_script_finished(self, success: bool, message: str) -> None:
         self.tab_full.set_sending_state(False)
+        self.terminal.set_wait_state(False)
         self.terminal.append_system_message(message)
         self.statusBar().showMessage(message)
+
+        op_desc = self._active_op_description
+        reboot_kind = self._active_op_reboot_kind
+        already_reboots = self._active_op_already_reboots
+        had_save = self._active_op_had_save
+        self._active_op_description = ""
+        self._active_op_reboot_kind = ""
+        self._active_op_already_reboots = False
+        self._active_op_had_save = True
+
+        if success and reboot_kind and not already_reboots and self.engine.is_connected:
+            self._ask_reboot_after_operation(op_desc, reboot_kind, saved_config=had_save)
+        elif not success and reboot_kind and "errore rilevato dal modem" in message.lower():
+            QMessageBox.warning(
+                self,
+                "Operazione interrotta per errore dal modem",
+                message,
+            )
 
     # ---- Auto-Aggiornamento via GitHub Releases ----
     def _run_startup_update_flow(self) -> None:

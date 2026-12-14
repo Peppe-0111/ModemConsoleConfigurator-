@@ -21,8 +21,8 @@
     "enter_config": ["system-view"],
     "exit_config": ["return"],
     "save_config": ["save", "Y"],
-    "factory_reset": ["reset saved-configuration", "Y", "reboot", "N", "Y"],
-    "reboot_device": ["reboot", "Y"],
+    "factory_reset": ["reset saved-configuration", "Y", "reboot fast"],
+    "reboot_device": ["reboot fast"],
     "show_running_config": ["screen-length 0 temporary", "display current-configuration"],
     "default_lan_interface": "Vlanif30",
     "lan_interfaces": ["Vlanif30", "Vlanif1", "Vlanif20", "Vlanif40", "GigabitEthernet0/0/0", "GigabitEthernet0/0/1"],
@@ -90,9 +90,7 @@
       "display startup"
     ],
     "usb_config_reload": [
-      "reboot",
-      "N",
-      "Y"
+      "reboot fast"
     ],
     "tftp_firmware": [
       "tftp {pc_ip} get {filename}",

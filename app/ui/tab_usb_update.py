@@ -157,6 +157,8 @@ class UsbUpdateTab(QWidget):
     """Gestisce aggiornamenti e config via USB, Solo Console (XMODEM), Console+TFTP, SSH+HTTP (ADB) e Web."""
 
     send_commands_requested = Signal(list, str)  # (commands, description)
+    send_operation_requested = Signal(list, str, bool, str)  # (commands, description, wait_for_prompt, reboot_kind)
+    reboot_prompt_requested = Signal(str, str)  # (description, reboot_kind)
     _http_srv_log = Signal(str)
     _http_srv_progress = Signal(int, int)
     _http_srv_completed = Signal(str)
@@ -251,7 +253,11 @@ class UsbUpdateTab(QWidget):
         self.custom_cmd_edit.textChanged.connect(self.refresh_preview)
         form.addRow("Comando personalizzato:", self.custom_cmd_edit)
 
-        self.chk_reload = QCheckBox("Includi riavvio automatico (reload / reboot) al termine")
+        self.chk_reload = QCheckBox("Riavvia automaticamente al termine (senza chiedere conferma)")
+        self.chk_reload.setToolTip(
+            "Se deselezionato (consigliato), al termine dell'aggiornamento l'app attende la fine del trasferimento, "
+            "imposta IOS/patch e chiede se riavviare il modem"
+        )
         self.chk_reload.stateChanged.connect(self.refresh_preview)
         form.addRow("", self.chk_reload)
 
@@ -481,8 +487,12 @@ class UsbUpdateTab(QWidget):
         self.tftp_type_combo.currentIndexChanged.connect(self._refresh_tftp_preview)
         mode_row.addWidget(self.tftp_type_combo, 1)
 
-        self.chk_tftp_reload = QCheckBox("Includi riavvio al termine")
+        self.chk_tftp_reload = QCheckBox("Riavvia automaticamente (senza chiedere)")
         self.chk_tftp_reload.setChecked(False)
+        self.chk_tftp_reload.setToolTip(
+            "Se deselezionato (consigliato), l'app attende la fine del trasferimento TFTP, imposta IOS/patch/config "
+            "e poi chiede se effettuare il riavvio"
+        )
         self.chk_tftp_reload.stateChanged.connect(self._refresh_tftp_preview)
         mode_row.addWidget(self.chk_tftp_reload)
         form.addRow("Tipo Trasferimento:", mode_row)
@@ -930,7 +940,7 @@ class UsbUpdateTab(QWidget):
             QMessageBox.StandardButton.No,
         )
         if reply == QMessageBox.StandardButton.Yes:
-            self.send_commands_requested.emit(commands, "Aggiornamento firmware da USB")
+            self.send_operation_requested.emit(commands, "Aggiornamento firmware da USB", True, "usb_firmware")
 
     # ---- Azioni Solo Console (XMODEM / XMODEM-1K) ----
     def _pick_xmodem_file(self) -> None:
@@ -1052,11 +1062,11 @@ class UsbUpdateTab(QWidget):
         self.btn_xm_cancel.setEnabled(False)
         self.xm_progress.setValue(100)
         self.xm_log.appendPlainText(f"[OK] Trasferimento XMODEM completato ({total_bytes} byte).")
-        QMessageBox.information(
-            self,
-            "XMODEM completato",
-            f"File trasferito correttamente via console ({total_bytes} byte).\n"
-            "Controlla il terminale per completare eventuale boot/riavvio.",
+        kind = str(self.xm_type_combo.currentData() or "firmware")
+        reboot_kind = "usb_config" if kind == "config" else "xmodem"
+        self.reboot_prompt_requested.emit(
+            f"Trasferimento XMODEM completato ({total_bytes} byte)",
+            reboot_kind,
         )
 
     def _on_xmodem_err(self, error_msg: str) -> None:
@@ -1230,7 +1240,14 @@ class UsbUpdateTab(QWidget):
             QMessageBox.StandardButton.Yes,
         )
         if reply == QMessageBox.StandardButton.Yes:
-            self.send_commands_requested.emit(cmds, "Trasferimento TFTP integrato via console")
+            kind = str(self.tftp_type_combo.currentData() or "firmware")
+            reboot_kind = "tftp_config" if kind == "config" else "tftp_firmware"
+            desc = (
+                "Trasferimento configurazione TFTP via console"
+                if kind == "config"
+                else "Aggiornamento firmware/patch TFTP via console"
+            )
+            self.send_operation_requested.emit(cmds, desc, True, reboot_kind)
 
     def stop_local_tftp_server(self, silent: bool = False) -> None:
         if self._local_tftp_server is not None:
@@ -1371,7 +1388,18 @@ class UsbUpdateTab(QWidget):
             QMessageBox.StandardButton.Yes,
         )
         if reply == QMessageBox.StandardButton.Yes:
-            self.send_commands_requested.emit(raw_lines, "Aggiornamento firmware ADB via SSH + HTTP")
+            tpl_key = str(self.ssh_mode_combo.currentData() or "ssh_http_firmware")
+            if tpl_key == "ssh_http_firmware":
+                # firmwareFromHttp riavvia automaticamente il modem ADB al termine
+                self.send_commands_requested.emit(raw_lines, "Aggiornamento firmware ADB via SSH + HTTP")
+            else:
+                reboot_kind = "usb_config" if tpl_key == "ssh_http_config" else "usb_firmware"
+                desc = (
+                    "Caricamento configurazione ADB via SSH + HTTP"
+                    if tpl_key == "ssh_http_config"
+                    else "Aggiornamento firmware ADB via SSH + HTTP (async)"
+                )
+                self.send_operation_requested.emit(raw_lines, desc, True, reboot_kind)
 
     def _check_adb_upgrade_syntax(self) -> None:
         tpl_key = str(self.ssh_mode_combo.currentData() or "ssh_http_firmware")

@@ -44,7 +44,8 @@ class FullConfigTab(QWidget):
     """Permette di selezionare un file configurazione completo, personalizzarlo e inviarlo via console."""
 
     send_script_requested = Signal(list, int, str)  # (lines, delay_ms, description)
-    send_commands_requested = Signal(list, str)  # (lines, description) per copia da USB
+    send_commands_requested = Signal(list, str)  # (lines, description) per elenco file USB
+    send_operation_requested = Signal(list, int, str, bool, str)  # (lines, delay_ms, desc, wait_for_prompt, reboot_kind)
     pause_requested = Signal()
     resume_requested = Signal()
     cancel_requested = Signal()
@@ -224,8 +225,12 @@ class FullConfigTab(QWidget):
         self.usb_mode_combo.currentIndexChanged.connect(self._refresh_usb_preview)
         form.addRow("Modalità caricamento:", self.usb_mode_combo)
 
-        self.usb_reload_chk = QCheckBox("Riavvia modem al termine per applicare la nuova configurazione")
+        self.usb_reload_chk = QCheckBox("Riavvia automaticamente al termine (senza chiedere conferma)")
         self.usb_reload_chk.setChecked(False)
+        self.usb_reload_chk.setToolTip(
+            "Se deselezionato (consigliato), l'app attende la fine della copia, imposta la configurazione "
+            "e poi chiede se effettuare il riavvio"
+        )
         self.usb_reload_chk.stateChanged.connect(self._refresh_usb_preview)
         form.addRow("", self.usb_reload_chk)
 
@@ -362,7 +367,15 @@ class FullConfigTab(QWidget):
         if reply != QMessageBox.StandardButton.Yes:
             return
 
-        self.send_commands_requested.emit(lines, f"Copia Config Completa da USB ({self._profile.vendor})")
+        is_direct = str(self.usb_mode_combo.currentData()) == "direct"
+        reboot_kind = "usb_config_direct" if is_direct else "usb_config"
+        self.send_operation_requested.emit(
+            lines,
+            -1,
+            f"Copia Config Completa da USB ({self._profile.vendor})",
+            True,
+            reboot_kind,
+        )
 
     def _open_file(self) -> None:
         file_path, _ = QFileDialog.getOpenFileName(
@@ -473,7 +486,13 @@ class FullConfigTab(QWidget):
         self.progress_bar.setMaximum(len(lines))
         self.progress_bar.setValue(0)
         self.progress_bar.setFormat(f"0 / {len(lines)}")
-        self.send_script_requested.emit(lines, self.delay_spin.value(), "Configurazione Completa da File")
+        self.send_operation_requested.emit(
+            lines,
+            self.delay_spin.value(),
+            "Configurazione Completa da File",
+            True,
+            "config",
+        )
 
     def _toggle_pause(self) -> None:
         if not self._paused:

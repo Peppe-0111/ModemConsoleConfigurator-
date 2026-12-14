@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QKeyEvent, QTextCursor
 from PySide6.QtWidgets import (
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -69,6 +70,8 @@ class TerminalWidget(QWidget):
     trigger_auto_login_requested = Signal()
     save_device_config_requested = Signal()
     reset_device_requested = Signal()
+    force_continue_requested = Signal()
+    cancel_script_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -132,6 +135,37 @@ class TerminalWidget(QWidget):
 
         layout.addLayout(actions_row)
 
+        # Barra compatta di attesa completamento trasferimento / operazione sul modem
+        self.wait_banner = QFrame()
+        self.wait_banner.setStyleSheet(
+            "QFrame { background-color: #2b2312; border: 1px solid #d97706; border-radius: 6px; }"
+        )
+        wb_layout = QHBoxLayout(self.wait_banner)
+        wb_layout.setContentsMargins(8, 5, 8, 5)
+        wb_layout.setSpacing(6)
+
+        self.wait_label = QLabel("In attesa completamento operazione sul modem...")
+        self.wait_label.setWordWrap(True)
+        self.wait_label.setStyleSheet("color: #fbbf24; font-weight: 600; border: none;")
+        wb_layout.addWidget(self.wait_label, 1)
+
+        self.btn_wait_continue = QPushButton("Prosegui ora")
+        self.btn_wait_continue.setObjectName("primaryButton")
+        self.btn_wait_continue.setToolTip(
+            "Forza l'invio dei comandi successivi se il modem ha già terminato ma il prompt non è stato riconosciuto"
+        )
+        self.btn_wait_continue.clicked.connect(self.force_continue_requested.emit)
+        wb_layout.addWidget(self.btn_wait_continue)
+
+        self.btn_wait_cancel = QPushButton("Stop")
+        self.btn_wait_cancel.setObjectName("dangerButton")
+        self.btn_wait_cancel.setToolTip("Interrompi l'attesa e annulla i comandi rimanenti")
+        self.btn_wait_cancel.clicked.connect(self.cancel_script_requested.emit)
+        wb_layout.addWidget(self.btn_wait_cancel)
+
+        self.wait_banner.setVisible(False)
+        layout.addWidget(self.wait_banner)
+
         self.output = QPlainTextEdit()
         self.output.setObjectName("terminalOutput")
         self.output.setReadOnly(True)
@@ -166,6 +200,15 @@ class TerminalWidget(QWidget):
 
     def append_system_message(self, message: str) -> None:
         self.append_output(f"\n[APP] {message}\n")
+
+    def set_wait_state(self, waiting: bool, message: str = "") -> None:
+        if waiting:
+            self.wait_label.setText(
+                f"⏳ {message}" if message else "⏳ In attesa completamento operazione sul modem..."
+            )
+            self.wait_banner.setVisible(True)
+        else:
+            self.wait_banner.setVisible(False)
 
     def clear_output(self) -> None:
         self.output.clear()
