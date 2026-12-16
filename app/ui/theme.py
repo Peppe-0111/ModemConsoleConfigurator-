@@ -144,6 +144,42 @@ QPushButton:pressed {
     background-color: #1e2636;
 }
 
+QPushButton:checked {
+    background-color: #2563eb;
+    border-color: #60a5fa;
+    color: #ffffff;
+}
+
+QPushButton::menu-indicator {
+    subcontrol-origin: padding;
+    subcontrol-position: right center;
+    right: 4px;
+}
+
+QMenu {
+    background-color: #18202c;
+    color: #e6edf3;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px;
+}
+
+QMenu::item {
+    padding: 5px 18px 5px 10px;
+    border-radius: 4px;
+}
+
+QMenu::item:selected {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+
+QMenu::separator {
+    height: 1px;
+    background-color: #2d3646;
+    margin: 4px 6px;
+}
+
 QPushButton:disabled {
     background-color: #1a202b;
     color: #627084;
@@ -224,6 +260,30 @@ QPlainTextEdit#terminalOutput {
     font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
     font-size: 11.5px;
     border: 1px solid #283548;
+}
+
+QPlainTextEdit#terminalOutput:focus {
+    border: 1px solid #38bdf8;
+}
+
+QLabel#liveBadgeOnline {
+    background-color: #14532d;
+    color: #4ade80;
+    border: 1px solid #22c55e;
+    border-radius: 9px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+QLabel#liveBadgeOffline {
+    background-color: #1e293b;
+    color: #94a3b8;
+    border: 1px solid #334155;
+    border-radius: 9px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 QPlainTextEdit#codeEditor {

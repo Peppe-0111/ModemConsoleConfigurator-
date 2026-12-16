@@ -65,6 +65,7 @@ class SerialSignalBridge(QObject):
     """Ponte thread-safe tra i callback del thread console e il thread GUI Qt."""
 
     data_received = Signal(str)
+    raw_data_received = Signal(str)
     status_changed = Signal(bool, str)
     error_occurred = Signal(str)
     login_event = Signal(str)
@@ -283,6 +284,7 @@ class MainWindow(QMainWindow):
         # Ponte segnali thread-safe per il motore console
         self.bridge = SerialSignalBridge()
         self.bridge.data_received.connect(self._on_serial_data)
+        self.bridge.raw_data_received.connect(self._on_serial_raw_data)
         self.bridge.status_changed.connect(self._on_serial_status)
         self.bridge.error_occurred.connect(self._on_serial_error)
         self.bridge.login_event.connect(self._on_login_event)
@@ -296,9 +298,11 @@ class MainWindow(QMainWindow):
         self._active_op_had_save: bool = True
         self._active_op_commands: list[str] = []
         self._logs_tab_index: int = -1
+        self._saved_splitter_sizes: list[int] | None = None
 
         self.engine = SerialConsoleEngine(
             on_data=self.bridge.data_received.emit,
+            on_raw_data=self.bridge.raw_data_received.emit,
             on_status=self.bridge.status_changed.emit,
             on_error=self.bridge.error_occurred.emit,
             on_login_event=self.bridge.login_event.emit,
@@ -553,14 +557,20 @@ class MainWindow(QMainWindow):
 
         self.terminal = TerminalWidget()
         self.terminal.setMinimumWidth(300)
+        self.terminal.set_default_paste_delay_ms(self.conn_settings.line_delay_ms)
         self.terminal.send_command_requested.connect(self._send_single_line)
+        self.terminal.send_raw_requested.connect(self._send_raw_bytes)
+        self.terminal.paste_lines_requested.connect(self._paste_lines_to_console)
         self.terminal.send_ctrl_c_requested.connect(self._send_ctrl_c)
         self.terminal.send_enter_requested.connect(self._send_enter)
+        self.terminal.send_break_requested.connect(self._send_break)
         self.terminal.trigger_auto_login_requested.connect(self._trigger_auto_login)
         self.terminal.save_device_config_requested.connect(self._save_device_config)
         self.terminal.reset_device_requested.connect(self._open_reset_modem_dialog)
         self.terminal.force_continue_requested.connect(self._force_continue_script)
         self.terminal.cancel_script_requested.connect(self.engine.cancel_script)
+        self.terminal.auto_pager_toggled.connect(self.engine.set_auto_pager)
+        self.terminal.expand_toggled.connect(self._on_terminal_expand_toggled)
         splitter.addWidget(self.terminal)
 
         splitter.setSizes([720, 480])
@@ -600,6 +610,7 @@ class MainWindow(QMainWindow):
         dlg = SerialParamsDialog(self.conn_settings, self)
         if dlg.exec() == QDialog.DialogCode.Accepted:
             dlg.apply_to(self.conn_settings)
+            self.terminal.set_default_paste_delay_ms(self.conn_settings.line_delay_ms)
             self.statusBar().showMessage(
                 f"Parametri seriali aggiornati: {self.conn_settings.bytesize}"
                 f"{self.conn_settings.parity}{self.conn_settings.stopbits}, "
@@ -666,7 +677,7 @@ class MainWindow(QMainWindow):
             self.engine.set_pager_config(
                 prompts=list(profile.cli.get("pager_prompts", ["--More--"])),
                 continue_key=str(profile.cli.get("pager_continue_key", " ")),
-                enabled=True,
+                enabled=self.terminal.is_auto_pager_enabled(),
             )
             if self.conn_settings.auto_login:
                 all_creds = self.credentials_manager.load()
@@ -756,6 +767,7 @@ class MainWindow(QMainWindow):
             self.conn_settings.stopbits = prof_conn.stopbits
             self.conn_settings.line_ending = prof_conn.line_ending
             self.conn_settings.line_delay_ms = prof_conn.line_delay_ms
+            self.terminal.set_default_paste_delay_ms(self.conn_settings.line_delay_ms)
             self.baud_combo.setCurrentText("9600")
 
             # Imposta automaticamente il tipo di connessione consigliato dal profilo (es. Telnet LAN per ADB)
@@ -823,6 +835,37 @@ class MainWindow(QMainWindow):
             self.app_logger.exception("CONNESSIONE", f"Errore invio comando manuale: {exc}", exc)
             QMessageBox.warning(self, "Errore invio", str(exc))
 
+    def _send_raw_bytes(self, data: bytes) -> None:
+        if not self.engine.is_connected:
+            self.statusBar().showMessage("Dispositivo non connesso: premi 'Connetti' per digitare nella console live.")
+            return
+        try:
+            self.engine.send_raw(data)
+        except Exception as exc:
+            self.app_logger.exception("CONNESSIONE", f"Errore invio tastiera console live: {exc}", exc)
+            self.statusBar().showMessage(f"Errore invio console live: {exc}")
+
+    def _paste_lines_to_console(self, lines: list[str], delay_ms: int) -> None:
+        if not self._ensure_connected():
+            return
+        if not lines:
+            return
+        if delay_ms <= 0:
+            try:
+                ending = self.conn_settings.line_ending or "\r\n"
+                payload = (ending.join(lines) + ending).encode("utf-8")
+                self.engine.send_raw(payload)
+                self.statusBar().showMessage(f"Incollate {len(lines)} righe nella console live.")
+            except Exception as exc:
+                self.app_logger.exception("CONNESSIONE", f"Errore incolla in console live: {exc}", exc)
+                QMessageBox.warning(self, "Errore incolla", str(exc))
+            return
+        self._send_commands_with_delay(
+            lines,
+            delay_ms,
+            f"Incolla in console live ({len(lines)} righe)",
+        )
+
     def _send_ctrl_c(self) -> None:
         if self._ensure_connected():
             self.engine.send_ctrl_c()
@@ -830,6 +873,30 @@ class MainWindow(QMainWindow):
     def _send_enter(self) -> None:
         if self._ensure_connected():
             self.engine.send_enter()
+
+    def _send_break(self) -> None:
+        if not self._ensure_connected():
+            return
+        try:
+            self.engine.send_break()
+            self.terminal.append_system_message("Segnale Break inviato (stile Tera Term Alt+B).")
+            self.terminal.focus_terminal()
+        except Exception as exc:
+            self.app_logger.exception("CONNESSIONE", f"Errore invio Break: {exc}", exc)
+            QMessageBox.warning(self, "Errore Break", str(exc))
+
+    def _on_terminal_expand_toggled(self, expanded: bool) -> None:
+        if expanded:
+            self._saved_splitter_sizes = self._main_splitter.sizes()
+            self.tabs.setVisible(False)
+            self.statusBar().showMessage(
+                "Console Live espansa a tutta finestra (stile Tera Term). Premi 'Riduci' per tornare alle schede."
+            )
+        else:
+            self.tabs.setVisible(True)
+            if self._saved_splitter_sizes:
+                self._main_splitter.setSizes(self._saved_splitter_sizes)
+            self.statusBar().showMessage("Vista combinata ripristinata.")
 
     def _save_device_config(self) -> None:
         profile = self._current_profile()
@@ -1015,8 +1082,10 @@ class MainWindow(QMainWindow):
         )
 
     # ---- Slot segnali dal motore console ----
+    def _on_serial_raw_data(self, raw_text: str) -> None:
+        self.terminal.append_raw_output(raw_text)
+
     def _on_serial_data(self, text: str) -> None:
-        self.terminal.append_output(text)
         findings = self._modem_error_scanner.feed(text)
         if findings:
             profile = self._current_profile()
@@ -1045,11 +1114,14 @@ class MainWindow(QMainWindow):
             w.style().unpolish(w)
             w.style().polish(w)
 
+        self.terminal.set_connected(connected)
         self.conn_mode_combo.setEnabled(not connected)
         self.serial_bar_widget.setEnabled(not connected)
         self.lan_bar_widget.setEnabled(not connected)
         self.terminal.append_system_message(message)
         self.statusBar().showMessage(message)
+        if connected:
+            self.terminal.focus_terminal()
 
     def _on_serial_error(self, error_msg: str) -> None:
         self.app_logger.error("CONNESSIONE", error_msg)

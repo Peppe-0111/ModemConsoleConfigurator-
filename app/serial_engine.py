@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import queue
 import re
 import socket
@@ -258,6 +259,7 @@ TELNET_DO = 253
 TELNET_WONT = 252
 TELNET_WILL = 251
 TELNET_SB = 250
+TELNET_BRK = 243
 TELNET_SE = 240
 
 
@@ -415,6 +417,11 @@ class TelnetTransport:
         self._sock.sendall(data)
         return len(data)
 
+    def send_break(self, duration: float = 0.25) -> None:
+        if not self.is_open:
+            raise OSError("Sessione Telnet chiusa.")
+        self._sock.sendall(bytes([TELNET_IAC, TELNET_BRK]))
+
     def close(self) -> None:
         self.is_open = False
         try:
@@ -477,6 +484,11 @@ class SshTransport:
         self._channel.sendall(data)
         return len(data)
 
+    def send_break(self, duration: float = 0.25) -> None:
+        if not self.is_open or self._channel.closed:
+            raise OSError("Sessione SSH chiusa.")
+        self._channel.sendall(b"\x03")
+
     def close(self) -> None:
         self.is_open = False
         try:
@@ -506,6 +518,10 @@ class VirtualConsoleTransport:
         self.is_open = True
         self._rx_queue: queue.Queue[bytes] = queue.Queue()
         self._line_buf = ""
+        self._esc_buf = ""
+        self._last_was_cr = False
+        self._history: list[str] = []
+        self._history_idx: int = 0
         self._require_login = require_login
         self._valid_users = dict(valid_users or {"admin": "admin"})
         self._enable_password = enable_password
@@ -551,22 +567,137 @@ class VirtualConsoleTransport:
         except queue.Empty:
             return b""
 
+    def _is_password_mode(self) -> bool:
+        return self._auth_state in ("wait_pass", "wait_enable_pass")
+
+    def _replace_current_line(self, new_text: str) -> None:
+        self._line_buf = new_text
+        self._enqueue(f"\r{self._prompt()}{new_text}\x1b[K")
+
+    def send_break(self, duration: float = 0.25) -> None:
+        if not self.is_open:
+            raise OSError("Porta virtuale chiusa.")
+        self._line_buf = ""
+        self._enqueue(f"\r\n[BREAK]\r\n{self._prompt()}")
+
     def write(self, data: bytes) -> int:
         if not self.is_open:
             raise OSError("Porta virtuale chiusa.")
         text = data.decode("utf-8", errors="replace")
+        echo_buf: list[str] = []
+
+        def flush_echo() -> None:
+            if echo_buf:
+                self._enqueue("".join(echo_buf))
+                echo_buf.clear()
+
         for ch in text:
-            if ch in ("\r", "\n"):
+            # Gestisce sequenze escape frecce Su/Giù (\x1b[A, \x1b[B) per cronologia live
+            if self._esc_buf:
+                self._esc_buf += ch
+                if len(self._esc_buf) == 2 and ch != "[":
+                    self._esc_buf = ""
+                elif len(self._esc_buf) >= 3:
+                    seq = self._esc_buf
+                    self._esc_buf = ""
+                    if not self._is_password_mode() and self._auth_state == "authenticated":
+                        if seq == "\x1b[A" and self._history:
+                            flush_echo()
+                            self._history_idx = max(0, self._history_idx - 1)
+                            self._replace_current_line(self._history[self._history_idx])
+                        elif seq == "\x1b[B" and self._history:
+                            flush_echo()
+                            if self._history_idx < len(self._history) - 1:
+                                self._history_idx += 1
+                                self._replace_current_line(self._history[self._history_idx])
+                            else:
+                                self._history_idx = len(self._history)
+                                self._replace_current_line("")
+                continue
+
+            if ch == "\x1b":
+                self._esc_buf = "\x1b"
+                continue
+
+            if ch == "\r":
+                flush_echo()
+                self._last_was_cr = True
                 cmd = self._line_buf.strip()
                 self._line_buf = ""
-                if cmd or ch == "\r":
-                    self._handle_command(cmd)
+                self._handle_command(cmd)
+            elif ch == "\n":
+                if self._last_was_cr:
+                    self._last_was_cr = False
+                    continue
+                flush_echo()
+                cmd = self._line_buf.strip()
+                self._line_buf = ""
+                self._handle_command(cmd)
+            elif ch in ("\x08", "\x7f"):
+                self._last_was_cr = False
+                if self._line_buf:
+                    self._line_buf = self._line_buf[:-1]
+                    if not self._is_password_mode():
+                        echo_buf.append("\x08 \x08")
             elif ch == "\x03":
+                flush_echo()
+                self._last_was_cr = False
                 self._line_buf = ""
                 self.mode = "priv" if self.mode == "config" else self.mode
                 self._enqueue(f"^C\r\n{self._prompt()}")
+            elif ch == "\x1a":
+                flush_echo()
+                self._last_was_cr = False
+                self._line_buf = ""
+                if self.mode == "config":
+                    self.mode = "priv"
+                self._enqueue(f"^Z\r\n{self._prompt()}")
+            elif ch == "?" and self._auth_state == "authenticated":
+                flush_echo()
+                self._last_was_cr = False
+                help_lines = (
+                    "?\r\n"
+                    "Comandi simulatore disponibili:\r\n"
+                    "  enable               Modalità privilegiata\r\n"
+                    "  configure terminal   Modalità configurazione\r\n"
+                    "  hostname <nome>      Cambia hostname router\r\n"
+                    "  show running-config  Mostra configurazione attiva\r\n"
+                    "  dir usbflash0:       Elenca file su USB\r\n"
+                    "  write memory / save  Salva configurazione\r\n"
+                    "  end / exit           Esci dal contesto corrente\r\n"
+                    "  reload / reboot      Simula riavvio\r\n"
+                    f"{self._prompt()}{self._line_buf}"
+                )
+                self._enqueue(help_lines)
+            elif ch == "\t" and self._auth_state == "authenticated":
+                flush_echo()
+                self._last_was_cr = False
+                prefix = self._line_buf.lower()
+                known = [
+                    "enable",
+                    "configure terminal",
+                    "show running-config",
+                    "display current-configuration",
+                    "write memory",
+                    "hostname ",
+                    "dir usbflash0:",
+                    "reload",
+                    "reboot",
+                    "exit",
+                    "end",
+                ]
+                matches = [c for c in known if prefix and c.startswith(prefix)]
+                if len(matches) == 1:
+                    rest = matches[0][len(self._line_buf) :]
+                    self._line_buf += rest
+                    echo_buf.append(rest)
             else:
-                self._line_buf += ch
+                self._last_was_cr = False
+                if ord(ch) >= 32:
+                    self._line_buf += ch
+                    if not self._is_password_mode():
+                        echo_buf.append(ch)
+        flush_echo()
         return len(data)
 
     def _handle_command(self, cmd: str) -> None:
@@ -574,17 +705,17 @@ class VirtualConsoleTransport:
             if cmd.lower() in ("no", "n"):
                 self._auth_state = "wait_user" if self._require_login else "authenticated"
                 if self._require_login:
-                    self._enqueue("no\r\nUsername: ")
+                    self._enqueue("\r\nUsername: ")
                 else:
-                    self._enqueue(f"no\r\n{self._prompt()}")
+                    self._enqueue(f"\r\n{self._prompt()}")
             else:
-                self._enqueue(f"{cmd}\r\nWould you like to enter the initial configuration dialog? [yes/no]: ")
+                self._enqueue("\r\nWould you like to enter the initial configuration dialog? [yes/no]: ")
             return
 
         if self._auth_state == "wait_user":
             self._pending_user = cmd
             self._auth_state = "wait_pass"
-            self._enqueue(f"{cmd}\r\nPassword: ")
+            self._enqueue("\r\nPassword: ")
             return
 
         if self._auth_state == "wait_pass":
@@ -613,14 +744,18 @@ class VirtualConsoleTransport:
                     self._enqueue("\r\nPassword: ")
             return
 
+        if cmd and (not self._history or self._history[-1] != cmd):
+            self._history.append(cmd)
+        self._history_idx = len(self._history)
+
         low = cmd.lower()
-        out_lines: list[str] = [cmd]
+        out_lines: list[str] = []
 
         if low in ("enable", "en"):
             if self._enable_password and self.mode == "user":
                 self._auth_state = "wait_enable_pass"
                 self._enable_attempts = 0
-                self._enqueue(f"{cmd}\r\nPassword: ")
+                self._enqueue("\r\nPassword: ")
                 return
             self.mode = "priv"
         elif low in ("configure terminal", "conf t", "system-view", "configure"):
@@ -663,7 +798,8 @@ class VirtualConsoleTransport:
         elif cmd:
             out_lines.append(f"[OK] Applicato: {cmd}")
 
-        self._enqueue("\r\n".join(out_lines) + "\r\n" + self._prompt())
+        body = ("\r\n" + "\r\n".join(out_lines)) if out_lines else ""
+        self._enqueue(f"{body}\r\n{self._prompt()}")
 
     def close(self) -> None:
         self.is_open = False
@@ -678,8 +814,10 @@ class SerialConsoleEngine:
         on_status: Callable[[bool, str], None] | None = None,
         on_error: Callable[[str], None] | None = None,
         on_login_event: Callable[[str], None] | None = None,
+        on_raw_data: Callable[[str], None] | None = None,
     ) -> None:
         self.on_data = on_data
+        self.on_raw_data = on_raw_data
         self.on_status = on_status
         self.on_error = on_error
         self.on_login_event = on_login_event
@@ -729,6 +867,9 @@ class SerialConsoleEngine:
         self._pager_prompts = list(prompts)
         self._pager_key = continue_key
         self._auto_pager = enabled
+
+    def set_auto_pager(self, enabled: bool) -> None:
+        self._auto_pager = bool(enabled)
 
     def connect(
         self,
@@ -971,6 +1112,7 @@ class SerialConsoleEngine:
             self.on_status(False, "Disconnesso")
 
     def _read_loop(self) -> None:
+        utf8_decoder = codecs.getincrementaldecoder("utf-8")("replace")
         while not self._stop_read.is_set():
             if self._reader_pause_req.is_set():
                 self._reader_is_paused.set()
@@ -986,12 +1128,17 @@ class SerialConsoleEngine:
                 chunk = transport.read(max(1, min(waiting, 4096)))
                 if chunk:
                     self._received_any_data.set()
-                    text = strip_ansi(chunk.decode("utf-8", errors="replace"))
+                    raw_text = utf8_decoder.decode(chunk, final=False)
+                    if not raw_text:
+                        continue
+                    text = strip_ansi(raw_text)
                     self._record_log(text)
                     with self._rx_cond:
                         self._rx_wait_buf = (self._rx_wait_buf + text)[-8192:]
                         self._rx_seq += 1
                         self._rx_cond.notify_all()
+                    if self.on_raw_data:
+                        self.on_raw_data(raw_text)
                     if self.on_data:
                         self.on_data(text)
                     if self._auto_pager and any(p in text for p in self._pager_prompts):
@@ -1035,6 +1182,16 @@ class SerialConsoleEngine:
 
     def send_ctrl_c(self) -> None:
         self.send_raw(b"\x03")
+
+    def send_break(self, duration: float = 0.25) -> None:
+        """Invia un segnale Break RS-232 (COM) o Telnet BRK (stile Tera Term Alt+B)."""
+        with self._lock:
+            if self._transport is None or not self._transport.is_open:
+                raise RuntimeError("Nessuna connessione console attiva.")
+            if hasattr(self._transport, "send_break"):
+                self._transport.send_break(duration)
+            else:
+                self._transport.write(b"\x03")
 
     def send_enter(self) -> None:
         self.send_line("")
