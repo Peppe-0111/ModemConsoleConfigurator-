@@ -197,15 +197,15 @@ class UsbUpdateTab(QWidget):
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(4)
 
         self.method_tabs = QTabWidget()
         self.method_tabs.setUsesScrollButtons(True)
-        self.method_tabs.addTab(self._build_usb_subtab(), "USB (CLI)")
-        self.method_tabs.addTab(self._build_xmodem_subtab(), "Solo Console (XMODEM)")
-        self.method_tabs.addTab(self._build_tftp_subtab(), "Console + TFTP")
-        self.method_tabs.addTab(self._build_ssh_http_subtab(), "SSH + HTTP (ADB)")
+        self.method_tabs.addTab(self._build_usb_subtab(), "USB")
+        self.method_tabs.addTab(self._build_xmodem_subtab(), "XMODEM")
+        self.method_tabs.addTab(self._build_tftp_subtab(), "TFTP")
+        self.method_tabs.addTab(self._build_ssh_http_subtab(), "SSH+HTTP (ADB)")
         self.method_tabs.addTab(self._build_web_subtab(), "Web")
         layout.addWidget(self.method_tabs, 1)
 
@@ -213,71 +213,79 @@ class UsbUpdateTab(QWidget):
     def _build_usb_subtab(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(10)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(6)
 
         intro = QLabel(
-            "Inserisci la chiavetta USB nel router (Huawei, Aethra, Cisco) con il file firmware. "
-            "Usa 'Elenca file su USB' per leggere il nome esatto dal terminale, poi avvia l'aggiornamento."
+            "Chiavetta USB (Huawei, Aethra, Cisco): usa 'Elenca USB' per verificare il nome del file, poi avvia."
         )
         intro.setObjectName("hintLabel")
         intro.setWordWrap(True)
         layout.addWidget(intro)
 
-        params_group = QGroupBox("Parametri Aggiornamento da Chiavetta USB")
+        params_group = QGroupBox("Parametri USB")
         form = QFormLayout(params_group)
-        form.setSpacing(8)
+        form.setContentsMargins(6, 6, 6, 6)
+        form.setSpacing(5)
 
         usb_row = QHBoxLayout()
+        usb_row.setSpacing(5)
         self.usb_path_edit = QLineEdit("usbflash0:")
-        self.usb_path_edit.setPlaceholderText("es. usbflash0:  oppure  usb0:/  oppure  usb:")
+        self.usb_path_edit.setPlaceholderText("es. usbflash0: / usb0:/ / f:")
         self.usb_path_edit.textChanged.connect(self.refresh_preview)
         usb_row.addWidget(self.usb_path_edit, 1)
 
-        self.btn_list_usb = QPushButton("Elenca file su USB")
+        self.btn_list_usb = QPushButton("Elenca USB")
         self.btn_list_usb.setToolTip("Invia il comando dir/show storage per vedere i file sulla chiavetta USB")
         self.btn_list_usb.clicked.connect(self._list_usb_files)
         usb_row.addWidget(self.btn_list_usb)
         form.addRow("Percorso USB:", usb_row)
 
         self.firmware_edit = QLineEdit()
-        self.firmware_edit.setPlaceholderText("es. router-os-v17.9.4a.bin")
+        self.firmware_edit.setPlaceholderText("es. router-os-v17.9.4a.bin / firmware.cc / patch.pat")
         self.firmware_edit.textChanged.connect(self.refresh_preview)
-        form.addRow("Nome file firmware:", self.firmware_edit)
+        form.addRow("File firmware:", self.firmware_edit)
 
         self.mode_combo = QComboBox()
-        self.mode_combo.addItem("Copia da USB in Flash + Imposta Boot (consigliato)", "copy_and_boot")
-        self.mode_combo.addItem("Comando diretto di aggiornamento da USB", "direct")
-        self.mode_combo.addItem("Comando manuale personalizzato", "custom")
+        self.mode_combo.addItem("Copia in Flash + Boot (consigliato)", "copy_and_boot")
+        self.mode_combo.addItem("Aggiornamento diretto da USB", "direct")
+        self.mode_combo.addItem("Comando personalizzato", "custom")
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
-        form.addRow("Modalità aggiornamento:", self.mode_combo)
+        form.addRow("Modalità:", self.mode_combo)
 
+        self.custom_cmd_label = QLabel("Comando:")
         self.custom_cmd_edit = QLineEdit()
         self.custom_cmd_edit.setPlaceholderText("es. copy usbflash0:firmware.bin flash:")
         self.custom_cmd_edit.setEnabled(False)
         self.custom_cmd_edit.textChanged.connect(self.refresh_preview)
-        form.addRow("Comando personalizzato:", self.custom_cmd_edit)
+        form.addRow(self.custom_cmd_label, self.custom_cmd_edit)
+        self.custom_cmd_label.setVisible(False)
+        self.custom_cmd_edit.setVisible(False)
 
-        self.chk_reload = QCheckBox("Riavvia automaticamente al termine (senza chiedere conferma)")
+        self.chk_reload = QCheckBox("Riavvia automaticamente al termine (senza conferma)")
         self.chk_reload.setToolTip(
-            "Se deselezionato (consigliato), al termine dell'aggiornamento l'app attende la fine del trasferimento, "
-            "imposta IOS/patch e chiede se riavviare il modem"
+            "Se deselezionato (consigliato), l'app attende la fine del trasferimento, "
+            "imposta IOS/patch e poi chiede se riavviare"
         )
         self.chk_reload.stateChanged.connect(self.refresh_preview)
         form.addRow("", self.chk_reload)
 
         layout.addWidget(params_group)
 
-        preview_group = QGroupBox("Comandi da inviare al router (modificabili prima dell'esecuzione)")
+        preview_group = QGroupBox("Comandi CLI (modificabili)")
         preview_layout = QVBoxLayout(preview_group)
+        preview_layout.setContentsMargins(6, 6, 6, 6)
+        preview_layout.setSpacing(5)
 
         self.preview_edit = QPlainTextEdit()
         self.preview_edit.setObjectName("codeEditor")
+        self.preview_edit.setMaximumHeight(110)
         self.preview_edit.setPlaceholderText("Inserisci il nome del file firmware per generare i comandi...")
         preview_layout.addWidget(self.preview_edit, 1)
 
         btn_row = QHBoxLayout()
-        self.btn_regenerate = QPushButton("Rigenera Anteprima")
+        btn_row.setSpacing(5)
+        self.btn_regenerate = QPushButton("Rigenera")
         self.btn_regenerate.clicked.connect(self.refresh_preview)
         btn_row.addWidget(self.btn_regenerate)
         btn_row.addStretch()
@@ -289,84 +297,84 @@ class UsbUpdateTab(QWidget):
 
         preview_layout.addLayout(btn_row)
         layout.addWidget(preview_group, 1)
-        # ---- Sotto-scheda 2: Trasferimento via SOLO Console (XMODEM / XMODEM-1K) ----
         return widget
 
     def _build_xmodem_subtab(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(6)
 
         intro = QLabel(
-            "Trasferisce Firmware, Patch o Configurazioni Complete utilizzando SOLO il cavo console seriale (COM) "
-            "via XMODEM / XMODEM-1K (senza USB né cavo LAN). Supporta Cisco ('copy xmodem:' e ROMMON 'xmodem -c'), "
-            "Huawei BootROM (Ctrl+B -> Serial/XMODEM) e Aethra bootloader. "
-            "Nota: per file firmware grandi (>15 MB) il cavo seriale richiede molto tempo — in quel caso usa 'Console + TFTP Integrato'."
+            "Trasferimento via solo cavo console (XMODEM / XMODEM-1K). Per file grandi (>15 MB) usa la scheda TFTP."
         )
         intro.setWordWrap(True)
         intro.setObjectName("hintLabel")
         layout.addWidget(intro)
 
-        grp = QGroupBox("File da Trasferire via Solo Console (XMODEM)")
+        grp = QGroupBox("File & Opzioni XMODEM")
         form = QFormLayout(grp)
-        form.setSpacing(6)
+        form.setContentsMargins(6, 6, 6, 6)
+        form.setSpacing(5)
 
         frow = QHBoxLayout()
+        frow.setSpacing(5)
         self.xm_file_edit = QLineEdit()
         self.xm_file_edit.setReadOnly(True)
-        self.xm_file_edit.setPlaceholderText("Seleziona firmware (.bin, .cc, .pat, .bg8544e) oppure config (.cfg, .txt, .usr)...")
+        self.xm_file_edit.setPlaceholderText("Seleziona firmware o configurazione...")
         self.xm_file_edit.textChanged.connect(self._refresh_xmodem_preview)
         frow.addWidget(self.xm_file_edit, 1)
 
-        self.btn_xm_pick = QPushButton("Seleziona File...")
+        self.btn_xm_pick = QPushButton("Scegli File...")
         self.btn_xm_pick.setObjectName("primaryButton")
         self.btn_xm_pick.clicked.connect(self._pick_xmodem_file)
         frow.addWidget(self.btn_xm_pick)
-        form.addRow("File Locale:", frow)
+        form.addRow("File:", frow)
 
         opt_row = QHBoxLayout()
+        opt_row.setSpacing(5)
         self.xm_type_combo = QComboBox()
-        self.xm_type_combo.addItem("Firmware / IOS / Patch", "firmware")
-        self.xm_type_combo.addItem("Configurazione Completa (.cfg / .usr / .txt)", "config")
+        self.xm_type_combo.addItem("Firmware / Patch", "firmware")
+        self.xm_type_combo.addItem("Config Completa", "config")
         self.xm_type_combo.currentIndexChanged.connect(self._refresh_xmodem_preview)
-        opt_row.addWidget(self.xm_type_combo)
+        opt_row.addWidget(self.xm_type_combo, 1)
 
         self.xm_proto_combo = QComboBox()
-        self.xm_proto_combo.addItem("XMODEM-1K (1024 byte — Veloce)", True)
-        self.xm_proto_combo.addItem("XMODEM Standard (128 byte — Compatibile)", False)
-        opt_row.addWidget(self.xm_proto_combo)
-
-        self.chk_xm_precmd = QCheckBox("Invia prima comando preparazione CLI (es. Cisco 'copy xmodem:')")
-        self.chk_xm_precmd.setChecked(True)
-        self.chk_xm_precmd.stateChanged.connect(self._refresh_xmodem_preview)
-        opt_row.addWidget(self.chk_xm_precmd)
-        opt_row.addStretch()
+        self.xm_proto_combo.addItem("XMODEM-1K (Veloce)", True)
+        self.xm_proto_combo.addItem("XMODEM 128B", False)
+        opt_row.addWidget(self.xm_proto_combo, 1)
         form.addRow("Modalità:", opt_row)
 
-        self.xm_eta_label = QLabel("Seleziona un file per calcolare il tempo stimato al baudrate della porta COM.")
+        self.chk_xm_precmd = QCheckBox("Invia comando CLI di preparazione (es. Cisco 'copy xmodem:')")
+        self.chk_xm_precmd.setChecked(True)
+        self.chk_xm_precmd.stateChanged.connect(self._refresh_xmodem_preview)
+        form.addRow("", self.chk_xm_precmd)
+
+        self.xm_eta_label = QLabel("Seleziona un file per stimare il tempo al baudrate COM.")
         self.xm_eta_label.setObjectName("hintLabel")
         self.xm_eta_label.setWordWrap(True)
-        form.addRow("Tempo stimato:", self.xm_eta_label)
+        form.addRow("Stima:", self.xm_eta_label)
 
         layout.addWidget(grp)
 
-        cmd_grp = QGroupBox("Comandi di Preparazione (opzionali) & Avanzamento XMODEM")
+        cmd_grp = QGroupBox("Preparazione & Avanzamento")
         cl = QVBoxLayout(cmd_grp)
-        cl.setSpacing(6)
+        cl.setContentsMargins(6, 6, 6, 6)
+        cl.setSpacing(5)
 
         self.xm_precmd_edit = QPlainTextEdit()
         self.xm_precmd_edit.setObjectName("codeEditor")
-        self.xm_precmd_edit.setMaximumHeight(68)
+        self.xm_precmd_edit.setMaximumHeight(52)
         cl.addWidget(self.xm_precmd_edit)
 
         b_row = QHBoxLayout()
-        self.btn_xm_start = QPushButton("Avvia Trasferimento XMODEM su Console")
+        b_row.setSpacing(5)
+        self.btn_xm_start = QPushButton("Avvia XMODEM")
         self.btn_xm_start.setObjectName("successButton")
         self.btn_xm_start.clicked.connect(self._start_xmodem_transfer)
         b_row.addWidget(self.btn_xm_start)
 
-        self.btn_xm_cancel = QPushButton("Annulla XMODEM")
+        self.btn_xm_cancel = QPushButton("Annulla")
         self.btn_xm_cancel.setEnabled(False)
         self.btn_xm_cancel.clicked.connect(self._cancel_xmodem_transfer)
         b_row.addWidget(self.btn_xm_cancel)
@@ -376,14 +384,14 @@ class UsbUpdateTab(QWidget):
         self.xm_progress = QProgressBar()
         self.xm_progress.setRange(0, 100)
         self.xm_progress.setValue(0)
-        self.xm_progress.setFormat("Invio seriale XMODEM: %p%")
+        self.xm_progress.setFormat("XMODEM: %p%")
         cl.addWidget(self.xm_progress)
 
         self.xm_log = QPlainTextEdit()
         self.xm_log.setObjectName("codeEditor")
         self.xm_log.setReadOnly(True)
-        self.xm_log.setMaximumHeight(110)
-        self.xm_log.setPlaceholderText("Log trasferimento XMODEM (handshake 'C'/NAK, pacchetti e stato)...")
+        self.xm_log.setMaximumHeight(70)
+        self.xm_log.setPlaceholderText("Log trasferimento XMODEM...")
         cl.addWidget(self.xm_log)
 
         layout.addWidget(cmd_grp, 1)
@@ -394,140 +402,144 @@ class UsbUpdateTab(QWidget):
     def _build_tftp_subtab(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(5)
 
-        intro = QLabel(
-            "Carica Firmware, Patch (.pat) o Configurazioni Complete (.cfg / .usr / .txt) su Huawei, Cisco, Aethra, "
-            "Tiesse Imola e TP-Link pilotando tutto dalla console con il Server TFTP integrato. "
-            "Se il modem è sbiancato e il PC non riceve un IP, usa prima il Passo 1 per attivare LAN + DHCP sul modem."
-        )
-        intro.setWordWrap(True)
-        intro.setObjectName("hintLabel")
-        layout.addWidget(intro)
+        # Toggle compatto per Passo 1 (Modem Sbiancato: LAN + DHCP temporanea) — chiuso di default
+        self.chk_tftp_show_lan = QCheckBox("Modem sbiancato? Mostra configurazione LAN + DHCP temporanea")
+        self.chk_tftp_show_lan.setChecked(False)
+        layout.addWidget(self.chk_tftp_show_lan)
 
-        # Passo 1: Configurazione LAN + DHCP temporanea sul modem sbiancato
-        lan_grp = QGroupBox("Passo 1 (Modem Sbiancato) — Configura LAN + DHCP Temporanea sul Modem via Console")
-        lan_form = QFormLayout(lan_grp)
-        lan_form.setSpacing(6)
+        self.tftp_lan_grp = QGroupBox("LAN + DHCP Temporanea sul Modem")
+        lan_form = QFormLayout(self.tftp_lan_grp)
+        lan_form.setContentsMargins(6, 6, 6, 6)
+        lan_form.setSpacing(5)
 
         lan_row1 = QHBoxLayout()
+        lan_row1.setSpacing(5)
         self.tftp_lan_iface_combo = QComboBox()
         self.tftp_lan_iface_combo.setEditable(True)
-        self.tftp_lan_iface_combo.setMinimumWidth(175)
         self.tftp_lan_iface_combo.setToolTip("Porta LAN del modem collegata al PC (es. GigabitEthernet0/0/0, Vlanif1, eth0)")
-        lan_row1.addWidget(self.tftp_lan_iface_combo)
+        lan_row1.addWidget(self.tftp_lan_iface_combo, 1)
 
-        lan_row1.addWidget(QLabel("IP Modem:"))
-        self.tftp_router_ip_edit = QLineEdit("192.168.1.1")
-        self.tftp_router_ip_edit.setFixedWidth(115)
-        lan_row1.addWidget(self.tftp_router_ip_edit)
-
-        lan_row1.addWidget(QLabel("Mask:"))
-        self.tftp_router_mask_edit = QLineEdit("255.255.255.0")
-        self.tftp_router_mask_edit.setFixedWidth(115)
-        lan_row1.addWidget(self.tftp_router_mask_edit)
-
-        self.chk_tftp_lan_dhcp = QCheckBox("Attiva DHCP (assegna IP al PC)")
+        self.chk_tftp_lan_dhcp = QCheckBox("Attiva DHCP")
         self.chk_tftp_lan_dhcp.setChecked(True)
         lan_row1.addWidget(self.chk_tftp_lan_dhcp)
-        lan_row1.addStretch()
-        lan_form.addRow("Porta LAN / IP:", lan_row1)
+        lan_form.addRow("Porta LAN:", lan_row1)
+
+        lan_row2 = QHBoxLayout()
+        lan_row2.setSpacing(5)
+        self.tftp_router_ip_edit = QLineEdit("192.168.1.1")
+        self.tftp_router_ip_edit.setFixedWidth(105)
+        lan_row2.addWidget(self.tftp_router_ip_edit)
+
+        lan_row2.addWidget(QLabel("Mask:"))
+        self.tftp_router_mask_edit = QLineEdit("255.255.255.0")
+        self.tftp_router_mask_edit.setFixedWidth(105)
+        lan_row2.addWidget(self.tftp_router_mask_edit)
+        lan_row2.addStretch()
+        lan_form.addRow("IP Modem:", lan_row2)
 
         lan_btn_row = QHBoxLayout()
-        self.btn_tftp_setup_lan = QPushButton("1. Configura LAN + DHCP sul Modem")
+        lan_btn_row.setSpacing(5)
+        self.btn_tftp_setup_lan = QPushButton("Configura LAN + DHCP")
         self.btn_tftp_setup_lan.setObjectName("primaryButton")
-        self.btn_tftp_setup_lan.setToolTip(
-            "Invia via console IP LAN + server DHCP temporaneo sul modem (Huawei/Cisco/Aethra) così Windows riceve subito un IP"
-        )
         self.btn_tftp_setup_lan.clicked.connect(self._send_tftp_lan_setup)
         lan_btn_row.addWidget(self.btn_tftp_setup_lan)
 
-        self.btn_tftp_preview_lan = QPushButton("Mostra Comandi LAN")
+        self.btn_tftp_preview_lan = QPushButton("Anteprima")
         self.btn_tftp_preview_lan.clicked.connect(self._preview_tftp_lan_setup)
         lan_btn_row.addWidget(self.btn_tftp_preview_lan)
         lan_btn_row.addStretch()
         lan_form.addRow("", lan_btn_row)
 
-        layout.addWidget(lan_grp)
+        self.tftp_lan_grp.setVisible(False)
+        self.chk_tftp_show_lan.toggled.connect(self.tftp_lan_grp.setVisible)
+        layout.addWidget(self.tftp_lan_grp)
 
-        grp = QGroupBox("Passo 2 — File Locale & Server TFTP Integrato sul PC (UDP 69)")
+        grp = QGroupBox("File & Server TFTP (UDP 69)")
         form = QFormLayout(grp)
-        form.setSpacing(6)
+        form.setContentsMargins(6, 6, 6, 6)
+        form.setSpacing(5)
 
         frow = QHBoxLayout()
+        frow.setSpacing(5)
         self.tftp_file_edit = QLineEdit()
         self.tftp_file_edit.setReadOnly(True)
-        self.tftp_file_edit.setPlaceholderText("Seleziona IOS/Patch (.cc, .pat, .bin, .bg8544e, .tgz) o Config (.cfg, .usr, .txt)...")
+        self.tftp_file_edit.setPlaceholderText("Seleziona firmware (.cc, .pat, .bin) o config (.cfg, .txt, .usr)...")
         self.tftp_file_edit.textChanged.connect(self._refresh_tftp_preview)
         frow.addWidget(self.tftp_file_edit, 1)
 
-        self.btn_tftp_pick = QPushButton("Seleziona File...")
+        self.btn_tftp_pick = QPushButton("Scegli File...")
         self.btn_tftp_pick.setObjectName("primaryButton")
         self.btn_tftp_pick.clicked.connect(self._pick_tftp_file)
         frow.addWidget(self.btn_tftp_pick)
-        form.addRow("File Locale:", frow)
+        form.addRow("File:", frow)
 
         net_row = QHBoxLayout()
+        net_row.setSpacing(5)
         self.tftp_pc_ip_edit = QLineEdit(detect_local_ip_for_target(self._lan_target_host))
-        self.tftp_pc_ip_edit.setPlaceholderText("IP LAN del PC (es. 192.168.1.2)")
+        self.tftp_pc_ip_edit.setPlaceholderText("IP LAN PC")
         self.tftp_pc_ip_edit.textChanged.connect(self._refresh_tftp_preview)
         net_row.addWidget(self.tftp_pc_ip_edit, 1)
 
-        btn_tftp_ip = QPushButton("Rileva IP PC")
+        btn_tftp_ip = QPushButton("Rileva IP")
         btn_tftp_ip.clicked.connect(self._detect_tftp_pc_ip)
         net_row.addWidget(btn_tftp_ip)
 
-        net_row.addWidget(QLabel("Porta UDP:"))
+        net_row.addWidget(QLabel("UDP:"))
         self.tftp_port_spin = QSpinBox()
         self.tftp_port_spin.setRange(1, 65535)
         self.tftp_port_spin.setValue(69)
+        self.tftp_port_spin.setFixedWidth(62)
         net_row.addWidget(self.tftp_port_spin)
-        form.addRow("IP Server TFTP (PC):", net_row)
+        form.addRow("IP PC:", net_row)
 
         mode_row = QHBoxLayout()
+        mode_row.setSpacing(5)
         self.tftp_type_combo = QComboBox()
-        self.tftp_type_combo.addItem("Firmware / IOS / Patch (.cc, .pat, .bin, .bg8544e)", "firmware")
-        self.tftp_type_combo.addItem("Configurazione Completa (.cfg, .usr, .txt)", "config")
+        self.tftp_type_combo.addItem("Firmware / IOS / Patch", "firmware")
+        self.tftp_type_combo.addItem("Configurazione Completa", "config")
         self.tftp_type_combo.currentIndexChanged.connect(self._refresh_tftp_preview)
         mode_row.addWidget(self.tftp_type_combo, 1)
 
-        self.chk_tftp_reload = QCheckBox("Riavvia automaticamente (senza chiedere)")
+        self.chk_tftp_reload = QCheckBox("Riavvia auto")
         self.chk_tftp_reload.setChecked(False)
         self.chk_tftp_reload.setToolTip(
-            "Se deselezionato (consigliato), l'app attende la fine del trasferimento TFTP, imposta IOS/patch/config "
-            "e poi chiede se effettuare il riavvio"
+            "Se deselezionato (consigliato), l'app attende la fine del TFTP, imposta IOS/patch/config e chiede se riavviare"
         )
         self.chk_tftp_reload.stateChanged.connect(self._refresh_tftp_preview)
         mode_row.addWidget(self.chk_tftp_reload)
-        form.addRow("Tipo Trasferimento:", mode_row)
+        form.addRow("Tipo:", mode_row)
 
-        self.tftp_status_label = QLabel("Server TFTP locale: fermo.")
+        self.tftp_status_label = QLabel("Server TFTP: fermo.")
         self.tftp_status_label.setObjectName("hintLabel")
-        form.addRow("Stato Server:", self.tftp_status_label)
+        form.addRow("Stato:", self.tftp_status_label)
 
         layout.addWidget(grp)
 
-        cmd_grp = QGroupBox("Comandi CLI inviati via Console (specifici per il modem selezionato)")
+        cmd_grp = QGroupBox("Comandi CLI & Avanzamento")
         cl = QVBoxLayout(cmd_grp)
-        cl.setSpacing(6)
+        cl.setContentsMargins(6, 6, 6, 6)
+        cl.setSpacing(5)
 
         self.tftp_preview_edit = QPlainTextEdit()
         self.tftp_preview_edit.setObjectName("codeEditor")
-        self.tftp_preview_edit.setMaximumHeight(100)
+        self.tftp_preview_edit.setMaximumHeight(68)
         cl.addWidget(self.tftp_preview_edit)
 
         b_row = QHBoxLayout()
-        self.btn_tftp_start_send = QPushButton("Avvia Server TFTP && Invia Comandi Console")
+        b_row.setSpacing(5)
+        self.btn_tftp_start_send = QPushButton("Avvia TFTP && Invia CLI")
         self.btn_tftp_start_send.setObjectName("successButton")
         self.btn_tftp_start_send.clicked.connect(self._start_tftp_and_send_cli)
         b_row.addWidget(self.btn_tftp_start_send)
 
-        self.btn_tftp_only = QPushButton("Solo Avvia Server TFTP")
+        self.btn_tftp_only = QPushButton("Solo Server")
         self.btn_tftp_only.clicked.connect(self._start_tftp_only)
         b_row.addWidget(self.btn_tftp_only)
 
-        self.btn_tftp_stop = QPushButton("Ferma Server TFTP")
+        self.btn_tftp_stop = QPushButton("Ferma")
         self.btn_tftp_stop.setEnabled(False)
         self.btn_tftp_stop.clicked.connect(self.stop_local_tftp_server)
         b_row.addWidget(self.btn_tftp_stop)
@@ -537,14 +549,14 @@ class UsbUpdateTab(QWidget):
         self.tftp_progress = QProgressBar()
         self.tftp_progress.setRange(0, 100)
         self.tftp_progress.setValue(0)
-        self.tftp_progress.setFormat("Download TFTP verso router: %p%")
+        self.tftp_progress.setFormat("TFTP: %p%")
         cl.addWidget(self.tftp_progress)
 
         self.tftp_log = QPlainTextEdit()
         self.tftp_log.setObjectName("codeEditor")
         self.tftp_log.setReadOnly(True)
-        self.tftp_log.setMaximumHeight(105)
-        self.tftp_log.setPlaceholderText("Log server TFTP integrato (connessione del router e stato download)...")
+        self.tftp_log.setMaximumHeight(68)
+        self.tftp_log.setPlaceholderText("Log server TFTP...")
         cl.addWidget(self.tftp_log)
 
         layout.addWidget(cmd_grp, 1)
@@ -555,104 +567,98 @@ class UsbUpdateTab(QWidget):
     def _build_ssh_http_subtab(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(6)
 
         intro = QLabel(
-            "Aggiorna il firmware ADB VM B8802 (.sig) direttamente via console SSH: l'app avvia un server HTTP "
-            "temporaneo sul tuo PC (sulla scheda LAN collegata al modem) e invia al modem il comando "
-            "'system -> upgrade -> firmwareFromHttp'. Se Windows Firewall mostra un avviso, clicca 'Consenti accesso'."
+            "ADB VM B8802 via SSH: avvia un server HTTP locale sul PC e invia 'firmwareFromHttp' al modem."
         )
         intro.setWordWrap(True)
         intro.setObjectName("hintLabel")
         layout.addWidget(intro)
 
-        srv_group = QGroupBox("File Locale (.sig) & Server HTTP sul PC")
+        srv_group = QGroupBox("File (.sig) & Server HTTP")
         form = QFormLayout(srv_group)
-        form.setSpacing(6)
+        form.setContentsMargins(6, 6, 6, 6)
+        form.setSpacing(5)
 
         file_row = QHBoxLayout()
+        file_row.setSpacing(5)
         self.ssh_file_edit = QLineEdit()
         self.ssh_file_edit.setReadOnly(True)
-        self.ssh_file_edit.setPlaceholderText("Seleziona il file firmware ADB (.sig) o config dal PC...")
+        self.ssh_file_edit.setPlaceholderText("Seleziona firmware ADB (.sig) o config...")
         self.ssh_file_edit.textChanged.connect(self._refresh_ssh_http_preview)
         file_row.addWidget(self.ssh_file_edit, 1)
 
-        self.btn_ssh_pick = QPushButton("Seleziona File .sig...")
+        self.btn_ssh_pick = QPushButton("Scegli .sig...")
         self.btn_ssh_pick.setObjectName("primaryButton")
         self.btn_ssh_pick.clicked.connect(self._pick_ssh_firmware)
         file_row.addWidget(self.btn_ssh_pick)
-        form.addRow("File Firmware:", file_row)
+        form.addRow("File:", file_row)
 
         net_row = QHBoxLayout()
+        net_row.setSpacing(5)
         self.ssh_local_ip_edit = QLineEdit(detect_local_ip_for_target(self._lan_target_host))
-        self.ssh_local_ip_edit.setPlaceholderText("IP LAN del tuo PC (es. 192.168.1.100)")
+        self.ssh_local_ip_edit.setPlaceholderText("IP LAN PC")
         self.ssh_local_ip_edit.textChanged.connect(self._refresh_ssh_http_preview)
         net_row.addWidget(self.ssh_local_ip_edit, 1)
 
-        self.btn_detect_pc_ip = QPushButton("Rileva IP PC")
+        self.btn_detect_pc_ip = QPushButton("Rileva IP")
         self.btn_detect_pc_ip.setToolTip("Rileva automaticamente l'IP LAN del PC che raggiunge il modem")
         self.btn_detect_pc_ip.clicked.connect(self._detect_pc_lan_ip)
         net_row.addWidget(self.btn_detect_pc_ip)
 
-        net_row.addWidget(QLabel("Porta HTTP:"))
+        net_row.addWidget(QLabel("Porta:"))
         self.ssh_http_port_spin = QSpinBox()
         self.ssh_http_port_spin.setRange(1024, 65535)
         self.ssh_http_port_spin.setValue(8088)
+        self.ssh_http_port_spin.setFixedWidth(64)
         self.ssh_http_port_spin.valueChanged.connect(self._refresh_ssh_http_preview)
         net_row.addWidget(self.ssh_http_port_spin)
-        form.addRow("IP LAN del PC:", net_row)
+        form.addRow("IP PC:", net_row)
 
         self.ssh_mode_combo = QComboBox()
-        self.ssh_mode_combo.addItem(
-            "Firmware HTTP con riavvio automatico (firmwareFromHttp — Consigliato)",
-            "ssh_http_firmware",
-        )
-        self.ssh_mode_combo.addItem(
-            "Firmware HTTP senza riavvio automatico (firmwareFromHttpAsync)",
-            "ssh_http_firmware_async",
-        )
-        self.ssh_mode_combo.addItem(
-            "Carica Configurazione via HTTP (configurationFromHttp)",
-            "ssh_http_config",
-        )
+        self.ssh_mode_combo.addItem("firmwareFromHttp (riavvio auto — consigliato)", "ssh_http_firmware")
+        self.ssh_mode_combo.addItem("firmwareFromHttpAsync (senza riavvio)", "ssh_http_firmware_async")
+        self.ssh_mode_combo.addItem("configurationFromHttp (configurazione)", "ssh_http_config")
         self.ssh_mode_combo.currentIndexChanged.connect(self._refresh_ssh_http_preview)
-        form.addRow("Comando ADB:", self.ssh_mode_combo)
+        form.addRow("Comando:", self.ssh_mode_combo)
 
-        self.ssh_server_status = QLabel("Server HTTP locale: fermo.")
+        self.ssh_server_status = QLabel("Server HTTP: fermo.")
         self.ssh_server_status.setObjectName("hintLabel")
-        form.addRow("Stato Server:", self.ssh_server_status)
+        form.addRow("Stato:", self.ssh_server_status)
 
         layout.addWidget(srv_group)
 
-        # Anteprima comandi SSH + pulsanti azione
-        cmd_group = QGroupBox("Comandi CLI/SSH inviati al Modem (modificabili prima dell'invio)")
+        cmd_group = QGroupBox("Comandi SSH & Avanzamento")
         cmd_layout = QVBoxLayout(cmd_group)
-        cmd_layout.setSpacing(6)
+        cmd_layout.setContentsMargins(6, 6, 6, 6)
+        cmd_layout.setSpacing(5)
 
         self.ssh_preview_edit = QPlainTextEdit()
         self.ssh_preview_edit.setObjectName("codeEditor")
-        self.ssh_preview_edit.setMaximumHeight(95)
+        self.ssh_preview_edit.setMaximumHeight(64)
         cmd_layout.addWidget(self.ssh_preview_edit)
 
         btn_row = QHBoxLayout()
-        self.btn_ssh_start_and_send = QPushButton("Avvia Server HTTP && Invia Comando SSH")
+        btn_row.setSpacing(5)
+        self.btn_ssh_start_and_send = QPushButton("Avvia HTTP && Invia SSH")
         self.btn_ssh_start_and_send.setObjectName("successButton")
         self.btn_ssh_start_and_send.clicked.connect(self._start_http_and_send_ssh)
         btn_row.addWidget(self.btn_ssh_start_and_send)
 
-        self.btn_ssh_only_server = QPushButton("Solo Avvia Server HTTP")
+        self.btn_ssh_only_server = QPushButton("Solo Server")
         self.btn_ssh_only_server.setToolTip("Avvia il server HTTP locale e copia l'URL negli appunti senza inviare comandi")
         self.btn_ssh_only_server.clicked.connect(self._start_http_server_only)
         btn_row.addWidget(self.btn_ssh_only_server)
 
-        self.btn_ssh_stop_server = QPushButton("Ferma Server")
+        self.btn_ssh_stop_server = QPushButton("Ferma")
         self.btn_ssh_stop_server.setEnabled(False)
         self.btn_ssh_stop_server.clicked.connect(self.stop_local_http_server)
         btn_row.addWidget(self.btn_ssh_stop_server)
 
-        self.btn_ssh_help = QPushButton("Verifica Sintassi (?)")
-        self.btn_ssh_help.setToolTip("Invia 'system -> upgrade -> firmwareFromHttp ?' sul terminale SSH per vedere i parametri")
+        self.btn_ssh_help = QPushButton("Sintassi ?")
+        self.btn_ssh_help.setToolTip("Invia 'system -> upgrade -> firmwareFromHttp ?' sul terminale SSH")
         self.btn_ssh_help.clicked.connect(self._check_adb_upgrade_syntax)
         btn_row.addWidget(self.btn_ssh_help)
         btn_row.addStretch()
@@ -661,75 +667,76 @@ class UsbUpdateTab(QWidget):
         self.ssh_progress_bar = QProgressBar()
         self.ssh_progress_bar.setRange(0, 100)
         self.ssh_progress_bar.setValue(0)
-        self.ssh_progress_bar.setFormat("Trasferimento HTTP al modem: %p%")
+        self.ssh_progress_bar.setFormat("HTTP: %p%")
         cmd_layout.addWidget(self.ssh_progress_bar)
 
         self.ssh_log = QPlainTextEdit()
         self.ssh_log.setObjectName("codeEditor")
         self.ssh_log.setReadOnly(True)
-        self.ssh_log.setMaximumHeight(110)
-        self.ssh_log.setPlaceholderText("Log del server HTTP locale (connessione del modem ADB e stato download)...")
+        self.ssh_log.setMaximumHeight(70)
+        self.ssh_log.setPlaceholderText("Log server HTTP...")
         cmd_layout.addWidget(self.ssh_log)
 
         layout.addWidget(cmd_group, 1)
         self._refresh_ssh_http_preview()
         return widget
 
-    # ---- Sotto-scheda 3: Aggiornamento via Web (Browser / HTTP Upload) ----
+    # ---- Sotto-scheda 5: Aggiornamento via Web (Browser / HTTP Upload) ----
     def _build_web_subtab(self) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(10)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(6)
 
         self.web_notes_label = QLabel(
-            "Per i modem ADB (collegati via cavo LAN): seleziona il file di aggiornamento scaricato sul PC, "
-            "apri la pagina Web del modem nel browser oppure usa l'upload HTTP diretto se supportato."
+            "Aggiornamento via WebGUI LAN (es. ADB): seleziona il file e avvia l'upload automatico o apri il browser."
         )
         self.web_notes_label.setObjectName("hintLabel")
         self.web_notes_label.setWordWrap(True)
         layout.addWidget(self.web_notes_label)
 
-        # Gruppo Indirizzo Web Modem + Credenziali WebGUI
-        target_group = QGroupBox("Indirizzo & Accesso WebGUI del Modem (Cavo LAN)")
+        target_group = QGroupBox("WebGUI Modem (LAN)")
         form = QFormLayout(target_group)
-        form.setSpacing(6)
+        form.setContentsMargins(6, 6, 6, 6)
+        form.setSpacing(5)
 
         addr_row = QHBoxLayout()
+        addr_row.setSpacing(5)
         self.web_scheme_combo = QComboBox()
         self.web_scheme_combo.addItems(["http", "https"])
-        self.web_scheme_combo.setFixedWidth(75)
+        self.web_scheme_combo.setFixedWidth(66)
         addr_row.addWidget(self.web_scheme_combo)
 
         self.web_host_edit = QLineEdit("192.168.1.1")
-        self.web_host_edit.setPlaceholderText("IP del modem (es. 192.168.1.1)")
+        self.web_host_edit.setPlaceholderText("IP modem")
         addr_row.addWidget(self.web_host_edit, 1)
 
-        addr_row.addWidget(QLabel("Porta:"))
+        addr_row.addWidget(QLabel(":"))
         self.web_port_spin = QSpinBox()
         self.web_port_spin.setRange(1, 65535)
         self.web_port_spin.setValue(80)
-        self.web_port_spin.setFixedWidth(75)
+        self.web_port_spin.setFixedWidth(60)
         addr_row.addWidget(self.web_port_spin)
 
-        self.btn_detect_ip = QPushButton("Rileva IP LAN")
+        self.btn_detect_ip = QPushButton("Rileva IP")
         self.btn_detect_ip.setToolTip("Rileva automaticamente l'IP del gateway/modem collegato via cavo LAN")
         self.btn_detect_ip.clicked.connect(self._detect_lan_gateway)
         addr_row.addWidget(self.btn_detect_ip)
 
-        self.btn_web_check = QPushButton("Verifica WebGUI")
+        self.btn_web_check = QPushButton("Verifica")
         self.btn_web_check.clicked.connect(self._check_web_gui)
         addr_row.addWidget(self.btn_web_check)
-        form.addRow("Indirizzo Modem:", addr_row)
+        form.addRow("Indirizzo:", addr_row)
 
         cred_row = QHBoxLayout()
+        cred_row.setSpacing(5)
         self.web_user_edit = QLineEdit("admin")
-        self.web_user_edit.setPlaceholderText("Username WebGUI")
-        self.web_user_edit.setFixedWidth(130)
+        self.web_user_edit.setPlaceholderText("Username")
+        self.web_user_edit.setFixedWidth(100)
         cred_row.addWidget(self.web_user_edit)
 
         self.web_pass_edit = QLineEdit()
-        self.web_pass_edit.setPlaceholderText("Password WebGUI (vuoto = prova File Password)")
+        self.web_pass_edit.setPlaceholderText("Password (vuoto = File Password)")
         self.web_pass_edit.setEchoMode(QLineEdit.EchoMode.Password)
         cred_row.addWidget(self.web_pass_edit, 1)
 
@@ -740,11 +747,11 @@ class UsbUpdateTab(QWidget):
             )
         )
         cred_row.addWidget(self.chk_show_web_pass)
-        form.addRow("Login WebGUI:", cred_row)
+        form.addRow("Login:", cred_row)
 
         self.web_page_path_edit = QLineEdit("/ui/dboard/system/upgrade")
-        self.web_page_path_edit.setPlaceholderText("es. /ui/dboard/system/upgrade  oppure  /")
-        form.addRow("Pagina Upgrade:", self.web_page_path_edit)
+        self.web_page_path_edit.setPlaceholderText("es. /ui/dboard/system/upgrade")
+        form.addRow("Pagina:", self.web_page_path_edit)
 
         self.web_status_label = QLabel("Pronto.")
         self.web_status_label.setObjectName("hintLabel")
@@ -752,30 +759,32 @@ class UsbUpdateTab(QWidget):
 
         layout.addWidget(target_group)
 
-        # Gruppo Selezione File Firmware Locale + Invio Automatico / Browser
-        file_group = QGroupBox("File Aggiornamento Firmware (dal PC) & Avvio via LAN")
+        file_group = QGroupBox("File Firmware & Avvio")
         file_form = QFormLayout(file_group)
-        file_form.setSpacing(6)
+        file_form.setContentsMargins(6, 6, 6, 6)
+        file_form.setSpacing(5)
 
         file_row = QHBoxLayout()
+        file_row.setSpacing(5)
         self.web_file_edit = QLineEdit()
         self.web_file_edit.setReadOnly(True)
-        self.web_file_edit.setPlaceholderText("Seleziona il file firmware scaricato (.sig, .bin, .img, .pkg, .upg, .tar)...")
+        self.web_file_edit.setPlaceholderText("Seleziona firmware (.sig, .bin, .img, .pkg, .tar)...")
         file_row.addWidget(self.web_file_edit, 1)
 
-        self.btn_pick_fw = QPushButton("Seleziona File...")
+        self.btn_pick_fw = QPushButton("Scegli File...")
         self.btn_pick_fw.setObjectName("primaryButton")
         self.btn_pick_fw.clicked.connect(self._pick_web_firmware)
         file_row.addWidget(self.btn_pick_fw)
 
-        self.btn_copy_fw_path = QPushButton("Copia Percorso")
-        self.btn_copy_fw_path.setToolTip("Copia il percorso del file negli appunti per incollarlo nel browser")
+        self.btn_copy_fw_path = QPushButton("Copia")
+        self.btn_copy_fw_path.setToolTip("Copia il percorso del file negli appunti")
         self.btn_copy_fw_path.clicked.connect(self._copy_fw_path)
         file_row.addWidget(self.btn_copy_fw_path)
-        file_form.addRow("File Firmware:", file_row)
+        file_form.addRow("File:", file_row)
 
         open_row = QHBoxLayout()
-        self.btn_upload_http = QPushButton("Aggiorna Firmware ADB via LAN (Automatico)")
+        open_row.setSpacing(5)
+        self.btn_upload_http = QPushButton("Aggiorna via LAN (Auto)")
         self.btn_upload_http.setObjectName("successButton")
         self.btn_upload_http.setToolTip(
             "Esegue login WebGUI automatico con cookie, rileva il form di upload (e token CSRF) e carica il firmware"
@@ -783,7 +792,7 @@ class UsbUpdateTab(QWidget):
         self.btn_upload_http.clicked.connect(self._upload_via_http)
         open_row.addWidget(self.btn_upload_http)
 
-        self.btn_open_browser = QPushButton("Apri Pagina nel Browser")
+        self.btn_open_browser = QPushButton("Apri nel Browser")
         self.btn_open_browser.setToolTip("Apre la pagina Web del modem nel browser e copia il percorso file negli appunti")
         self.btn_open_browser.clicked.connect(self._open_in_browser)
         open_row.addWidget(self.btn_open_browser)
@@ -792,30 +801,34 @@ class UsbUpdateTab(QWidget):
 
         layout.addWidget(file_group)
 
-        # Gruppo Opzioni Avanzate & Log
-        direct_group = QGroupBox("Opzioni Avanzate Endpoint (lascia vuoto per rilevamento automatico) & Log")
-        d_form = QFormLayout(direct_group)
-        d_form.setSpacing(6)
+        # Opzioni avanzate endpoint (collassate di default) + Log compatto
+        self.chk_web_adv = QCheckBox("Opzioni avanzate endpoint (rilevamento automatico se vuoto)")
+        self.chk_web_adv.setChecked(False)
+        layout.addWidget(self.chk_web_adv)
 
-        ep_row = QHBoxLayout()
+        self.web_adv_widget = QWidget()
+        adv_row = QHBoxLayout(self.web_adv_widget)
+        adv_row.setContentsMargins(0, 0, 0, 0)
+        adv_row.setSpacing(5)
+        adv_row.addWidget(QLabel("Endpoint:"))
         self.web_upload_path_edit = QLineEdit("")
-        self.web_upload_path_edit.setPlaceholderText("Vuoto = rilevamento automatico del form dalla WebGUI ADB")
-        ep_row.addWidget(self.web_upload_path_edit, 1)
+        self.web_upload_path_edit.setPlaceholderText("Vuoto = rilevamento automatico")
+        adv_row.addWidget(self.web_upload_path_edit, 1)
 
-        ep_row.addWidget(QLabel("Campo form:"))
+        adv_row.addWidget(QLabel("Campo:"))
         self.web_field_edit = QLineEdit("firmware")
-        self.web_field_edit.setFixedWidth(120)
-        ep_row.addWidget(self.web_field_edit)
-        d_form.addRow("Endpoint manuale:", ep_row)
+        self.web_field_edit.setFixedWidth(95)
+        adv_row.addWidget(self.web_field_edit)
+        self.web_adv_widget.setVisible(False)
+        self.chk_web_adv.toggled.connect(self.web_adv_widget.setVisible)
+        layout.addWidget(self.web_adv_widget)
 
         self.web_log = QPlainTextEdit()
         self.web_log.setObjectName("codeEditor")
         self.web_log.setReadOnly(True)
-        self.web_log.setMaximumHeight(130)
-        self.web_log.setPlaceholderText("Log passo-passo aggiornamento ADB via LAN...")
-        d_form.addRow("Log:", self.web_log)
-
-        layout.addWidget(direct_group, 1)
+        self.web_log.setMaximumHeight(75)
+        self.web_log.setPlaceholderText("Log aggiornamento Web/LAN...")
+        layout.addWidget(self.web_log, 1)
         return widget
 
     # ---- Sincronizzazione profilo e host LAN ----
@@ -898,6 +911,8 @@ class UsbUpdateTab(QWidget):
     def _on_mode_changed(self) -> None:
         is_custom = self.mode_combo.currentData() == "custom"
         self.custom_cmd_edit.setEnabled(is_custom)
+        self.custom_cmd_label.setVisible(is_custom)
+        self.custom_cmd_edit.setVisible(is_custom)
         self.refresh_preview()
 
     def refresh_preview(self) -> None:

@@ -292,97 +292,106 @@ class FullConfigTab(QWidget):
         widget = QWidget()
         v_layout = QVBoxLayout(widget)
         v_layout.setContentsMargins(6, 6, 6, 6)
-        v_layout.setSpacing(8)
+        v_layout.setSpacing(5)
 
         self.tftp_vendor_hint = QLabel(
-            "Carica una configurazione completa sul modem tramite il Server TFTP integrato (UDP 69). "
-            "I comandi CLI si adattano al profilo attivo (Huawei, Cisco, Aethra, ADB, Imola, TP-Link). "
-            "Su Huawei i file .txt vengono automaticamente esposti e caricati con estensione .cfg."
+            "Carica la configurazione completa via Server TFTP integrato (UDP 69). "
+            "Su Huawei i file .txt vengono automaticamente esposti e caricati come .cfg."
         )
         self.tftp_vendor_hint.setObjectName("hintLabel")
         self.tftp_vendor_hint.setWordWrap(True)
         v_layout.addWidget(self.tftp_vendor_hint)
 
-        # Passo 1 opzionale: LAN + DHCP temporanea per modem sbiancati
-        lan_grp = QGroupBox("Passo 1 (Opzionale — Modem Sbiancato) — Configura LAN + DHCP Temporanea via Console")
-        lan_form = QFormLayout(lan_grp)
-        lan_form.setSpacing(6)
+        # Toggle compatto Passo 1 (Modem Sbiancato: LAN + DHCP temporanea) — chiuso di default
+        self.chk_tftp_show_lan = QCheckBox("Modem sbiancato? Mostra configurazione LAN + DHCP temporanea")
+        self.chk_tftp_show_lan.setChecked(False)
+        v_layout.addWidget(self.chk_tftp_show_lan)
 
-        lan_row = QHBoxLayout()
+        self.tftp_lan_grp = QGroupBox("LAN + DHCP Temporanea sul Modem")
+        lan_form = QFormLayout(self.tftp_lan_grp)
+        lan_form.setContentsMargins(6, 6, 6, 6)
+        lan_form.setSpacing(5)
+
+        lan_row1 = QHBoxLayout()
+        lan_row1.setSpacing(5)
         self.tftp_lan_iface_combo = QComboBox()
         self.tftp_lan_iface_combo.setEditable(True)
-        self.tftp_lan_iface_combo.setMinimumWidth(165)
         self.tftp_lan_iface_combo.setToolTip("Porta LAN del modem collegata al PC (es. GigabitEthernet0/0/0, Vlanif1, eth0)")
-        lan_row.addWidget(self.tftp_lan_iface_combo)
-
-        lan_row.addWidget(QLabel("IP Modem:"))
-        self.tftp_router_ip_edit = QLineEdit("192.168.1.1")
-        self.tftp_router_ip_edit.setFixedWidth(110)
-        lan_row.addWidget(self.tftp_router_ip_edit)
-
-        lan_row.addWidget(QLabel("Mask:"))
-        self.tftp_router_mask_edit = QLineEdit("255.255.255.0")
-        self.tftp_router_mask_edit.setFixedWidth(110)
-        lan_row.addWidget(self.tftp_router_mask_edit)
+        lan_row1.addWidget(self.tftp_lan_iface_combo, 1)
 
         self.chk_tftp_lan_dhcp = QCheckBox("Attiva DHCP")
         self.chk_tftp_lan_dhcp.setChecked(True)
-        lan_row.addWidget(self.chk_tftp_lan_dhcp)
-        lan_row.addStretch()
-        lan_form.addRow("Porta LAN / IP:", lan_row)
+        lan_row1.addWidget(self.chk_tftp_lan_dhcp)
+        lan_form.addRow("Porta LAN:", lan_row1)
+
+        lan_row2 = QHBoxLayout()
+        lan_row2.setSpacing(5)
+        self.tftp_router_ip_edit = QLineEdit("192.168.1.1")
+        self.tftp_router_ip_edit.setFixedWidth(105)
+        lan_row2.addWidget(self.tftp_router_ip_edit)
+
+        lan_row2.addWidget(QLabel("Mask:"))
+        self.tftp_router_mask_edit = QLineEdit("255.255.255.0")
+        self.tftp_router_mask_edit.setFixedWidth(105)
+        lan_row2.addWidget(self.tftp_router_mask_edit)
+        lan_row2.addStretch()
+        lan_form.addRow("IP Modem:", lan_row2)
 
         lan_btn_row = QHBoxLayout()
-        self.btn_tftp_setup_lan = QPushButton("1. Configura LAN + DHCP sul Modem")
+        lan_btn_row.setSpacing(5)
+        self.btn_tftp_setup_lan = QPushButton("Configura LAN + DHCP")
         self.btn_tftp_setup_lan.setObjectName("primaryButton")
-        self.btn_tftp_setup_lan.setToolTip(
-            "Invia via console IP LAN + server DHCP temporaneo sul modem così Windows riceve subito un IP sulla porta LAN"
-        )
         self.btn_tftp_setup_lan.clicked.connect(self._send_tftp_lan_setup)
         lan_btn_row.addWidget(self.btn_tftp_setup_lan)
 
-        self.btn_tftp_preview_lan = QPushButton("Mostra Comandi LAN")
+        self.btn_tftp_preview_lan = QPushButton("Anteprima")
         self.btn_tftp_preview_lan.clicked.connect(self._preview_tftp_lan_setup)
         lan_btn_row.addWidget(self.btn_tftp_preview_lan)
         lan_btn_row.addStretch()
         lan_form.addRow("", lan_btn_row)
-        v_layout.addWidget(lan_grp)
 
-        # Passo 2: File configurazione & Server TFTP integrato
-        srv_grp = QGroupBox("Passo 2 — File Configurazione Completa & Server TFTP Integrato (UDP 69)")
+        self.tftp_lan_grp.setVisible(False)
+        self.chk_tftp_show_lan.toggled.connect(self.tftp_lan_grp.setVisible)
+        v_layout.addWidget(self.tftp_lan_grp)
+
+        # File configurazione & Server TFTP integrato
+        srv_grp = QGroupBox("File Configurazione & Server TFTP (UDP 69)")
         form = QFormLayout(srv_grp)
-        form.setSpacing(6)
+        form.setContentsMargins(6, 6, 6, 6)
+        form.setSpacing(5)
 
         file_row = QHBoxLayout()
+        file_row.setSpacing(5)
         self.tftp_file_edit = QLineEdit()
         self.tftp_file_edit.setReadOnly(True)
-        self.tftp_file_edit.setPlaceholderText("Seleziona file configurazione (.cfg, .txt, .usr, .conf, .rsc)...")
+        self.tftp_file_edit.setPlaceholderText("Seleziona file configurazione (.cfg, .txt, .usr)...")
         self.tftp_file_edit.textChanged.connect(self._refresh_tftp_preview)
         file_row.addWidget(self.tftp_file_edit, 1)
 
-        self.btn_tftp_pick = QPushButton("Seleziona File...")
+        self.btn_tftp_pick = QPushButton("Scegli File...")
         self.btn_tftp_pick.setObjectName("primaryButton")
         self.btn_tftp_pick.clicked.connect(self._pick_tftp_file)
         file_row.addWidget(self.btn_tftp_pick)
 
-        self.btn_tftp_from_editor = QPushButton("Usa Config Scheda 1")
+        self.btn_tftp_from_editor = QPushButton("Usa Scheda 1")
         self.btn_tftp_from_editor.setToolTip(
             "Usa la configurazione attualmente aperta/modificata nella scheda 'Invio da File Locale (Console)'"
         )
         self.btn_tftp_from_editor.clicked.connect(self._use_editor_config_for_tftp)
         file_row.addWidget(self.btn_tftp_from_editor)
-        form.addRow("File Locale:", file_row)
+        form.addRow("File:", file_row)
 
         # Avviso automatico Huawei (.txt -> .cfg) + pulsante opzionale rinomina su disco
         self.tftp_huawei_note_widget = QWidget()
         hw_row = QHBoxLayout(self.tftp_huawei_note_widget)
         hw_row.setContentsMargins(0, 0, 0, 0)
-        hw_row.setSpacing(8)
+        hw_row.setSpacing(6)
         self.tftp_huawei_note_label = QLabel("")
         self.tftp_huawei_note_label.setWordWrap(True)
         self.tftp_huawei_note_label.setStyleSheet("color: #f59e0b; font-weight: 600;")
         hw_row.addWidget(self.tftp_huawei_note_label, 1)
 
-        self.btn_tftp_rename_cfg = QPushButton("Rinomina file locale in .cfg")
+        self.btn_tftp_rename_cfg = QPushButton("Rinomina in .cfg")
         self.btn_tftp_rename_cfg.setToolTip("Rinomina subito il file .txt sul PC in .cfg")
         self.btn_tftp_rename_cfg.clicked.connect(self._rename_local_tftp_txt_to_cfg)
         hw_row.addWidget(self.btn_tftp_rename_cfg)
@@ -390,30 +399,33 @@ class FullConfigTab(QWidget):
         form.addRow("", self.tftp_huawei_note_widget)
 
         net_row = QHBoxLayout()
+        net_row.setSpacing(5)
         self.tftp_pc_ip_edit = QLineEdit(detect_local_ip_for_target(self._lan_target_host))
-        self.tftp_pc_ip_edit.setPlaceholderText("IP LAN del PC (es. 192.168.1.2)")
+        self.tftp_pc_ip_edit.setPlaceholderText("IP LAN PC")
         self.tftp_pc_ip_edit.textChanged.connect(self._refresh_tftp_preview)
         net_row.addWidget(self.tftp_pc_ip_edit, 1)
 
-        btn_tftp_ip = QPushButton("Rileva IP PC")
+        btn_tftp_ip = QPushButton("Rileva IP")
         btn_tftp_ip.clicked.connect(self._detect_tftp_pc_ip)
         net_row.addWidget(btn_tftp_ip)
 
-        net_row.addWidget(QLabel("Porta UDP:"))
+        net_row.addWidget(QLabel("UDP:"))
         self.tftp_port_spin = QSpinBox()
         self.tftp_port_spin.setRange(1, 65535)
         self.tftp_port_spin.setValue(69)
+        self.tftp_port_spin.setFixedWidth(62)
         net_row.addWidget(self.tftp_port_spin)
-        form.addRow("IP Server TFTP (PC):", net_row)
+        form.addRow("IP PC:", net_row)
 
         mode_row = QHBoxLayout()
+        mode_row.setSpacing(5)
         self.tftp_mode_combo = QComboBox()
         self.tftp_mode_combo.addItem("Startup / Flash / userconf (Consigliato)", "startup")
         self.tftp_mode_combo.addItem("Caricamento diretto / Running / defaultconf", "direct")
         self.tftp_mode_combo.currentIndexChanged.connect(self._refresh_tftp_preview)
         mode_row.addWidget(self.tftp_mode_combo, 1)
 
-        self.tftp_reload_chk = QCheckBox("Riavvia automaticamente (senza chiedere)")
+        self.tftp_reload_chk = QCheckBox("Riavvia auto")
         self.tftp_reload_chk.setChecked(False)
         self.tftp_reload_chk.setToolTip(
             "Se deselezionato (consigliato), l'app attende la fine del download TFTP, imposta la configurazione "
@@ -421,62 +433,61 @@ class FullConfigTab(QWidget):
         )
         self.tftp_reload_chk.stateChanged.connect(self._refresh_tftp_preview)
         mode_row.addWidget(self.tftp_reload_chk)
-        form.addRow("Modalità caricamento:", mode_row)
+        form.addRow("Modalità:", mode_row)
 
-        self.tftp_status_label = QLabel("Server TFTP locale: fermo.")
+        self.tftp_status_label = QLabel("Server TFTP: fermo.")
         self.tftp_status_label.setObjectName("hintLabel")
-        form.addRow("Stato Server:", self.tftp_status_label)
+        form.addRow("Stato:", self.tftp_status_label)
         v_layout.addWidget(srv_grp)
 
-        # Passo 3: Anteprima comandi CLI, avvio server TFTP e log
-        cmd_grp = QGroupBox("Comandi CLI TFTP Generati per il Modem Attivo (modificabili prima dell'invio)")
+        # Comandi CLI, avvio server TFTP e log
+        cmd_grp = QGroupBox("Comandi CLI TFTP & Avanzamento")
         cmd_layout = QVBoxLayout(cmd_grp)
-        cmd_layout.setSpacing(6)
+        cmd_layout.setContentsMargins(6, 6, 6, 6)
+        cmd_layout.setSpacing(5)
 
         self.tftp_preview_edit = QPlainTextEdit()
         self.tftp_preview_edit.setObjectName("codeEditor")
-        self.tftp_preview_edit.setMaximumHeight(95)
+        self.tftp_preview_edit.setMaximumHeight(68)
         self.tftp_preview_edit.setPlaceholderText(
             "Seleziona un file di configurazione per vedere i comandi TFTP specifici del modem..."
         )
         cmd_layout.addWidget(self.tftp_preview_edit)
 
         btn_row = QHBoxLayout()
-        btn_tftp_regen = QPushButton("Rigenera")
-        btn_tftp_regen.clicked.connect(self._refresh_tftp_preview)
-        btn_row.addWidget(btn_tftp_regen)
-
-        btn_tftp_copy = QPushButton("Copia Comandi")
-        btn_tftp_copy.clicked.connect(self._copy_tftp_commands)
-        btn_row.addWidget(btn_tftp_copy)
-        btn_row.addStretch()
-
-        self.btn_tftp_start_send = QPushButton("Avvia Server TFTP && Invia Comandi Console")
+        btn_row.setSpacing(5)
+        self.btn_tftp_start_send = QPushButton("Avvia TFTP && Invia CLI")
         self.btn_tftp_start_send.setObjectName("successButton")
         self.btn_tftp_start_send.clicked.connect(self._start_tftp_and_send_cli)
         btn_row.addWidget(self.btn_tftp_start_send)
 
-        self.btn_tftp_only = QPushButton("Solo Avvia Server")
+        self.btn_tftp_only = QPushButton("Solo Server")
         self.btn_tftp_only.clicked.connect(self._start_tftp_only)
         btn_row.addWidget(self.btn_tftp_only)
 
-        self.btn_tftp_stop = QPushButton("Ferma Server")
+        self.btn_tftp_stop = QPushButton("Ferma")
         self.btn_tftp_stop.setEnabled(False)
         self.btn_tftp_stop.clicked.connect(self.stop_local_tftp_server)
         btn_row.addWidget(self.btn_tftp_stop)
+
+        btn_tftp_copy = QPushButton("Copia")
+        btn_tftp_copy.setToolTip("Copia i comandi CLI generati negli appunti")
+        btn_tftp_copy.clicked.connect(self._copy_tftp_commands)
+        btn_row.addWidget(btn_tftp_copy)
+        btn_row.addStretch()
         cmd_layout.addLayout(btn_row)
 
         self.tftp_progress = QProgressBar()
         self.tftp_progress.setRange(0, 100)
         self.tftp_progress.setValue(0)
-        self.tftp_progress.setFormat("Download TFTP verso router: %p%")
+        self.tftp_progress.setFormat("TFTP: %p%")
         cmd_layout.addWidget(self.tftp_progress)
 
         self.tftp_log = QPlainTextEdit()
         self.tftp_log.setObjectName("codeEditor")
         self.tftp_log.setReadOnly(True)
-        self.tftp_log.setMaximumHeight(95)
-        self.tftp_log.setPlaceholderText("Log server TFTP integrato (connessione del router e stato download)...")
+        self.tftp_log.setMaximumHeight(68)
+        self.tftp_log.setPlaceholderText("Log server TFTP...")
         cmd_layout.addWidget(self.tftp_log)
 
         v_layout.addWidget(cmd_grp, 1)
