@@ -92,6 +92,35 @@ class TestLocalTftpServer(unittest.TestCase):
             self.assertFalse(srv.is_running)
             self.assertGreaterEqual(len(completed), 2)
 
+    def test_tftp_served_filename_alias_for_huawei_txt_to_cfg(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "13143700.txt"
+            payload = b"#\nsysname HUAWEI-CLIENTE\n#\nreturn\n"
+            src.write_bytes(payload)
+
+            srv = SingleFileTftpServer(
+                file_path=src,
+                port=0,
+                bind_host="127.0.0.1",
+                served_filename="13143700.cfg",
+            )
+            port = srv.start()
+            try:
+                # Scarica usando l'alias .cfg richiesto da Huawei VRP
+                got_cfg = _tftp_download(port, "13143700.cfg")
+                self.assertEqual(got_cfg, payload)
+
+                # Resta scaricabile anche con il nome sorgente .txt
+                got_txt = _tftp_download(port, "13143700.txt")
+                self.assertEqual(got_txt, payload)
+
+                # Qualsiasi altro nome file viene rifiutato
+                with self.assertRaises(RuntimeError) as ctx:
+                    _tftp_download(port, "altro.cfg")
+                self.assertIn("TFTP ERROR 1", str(ctx.exception))
+            finally:
+                srv.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

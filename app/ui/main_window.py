@@ -523,12 +523,14 @@ class MainWindow(QMainWindow):
         self.tab_full.send_script_requested.connect(self._send_commands_with_delay)
         self.tab_full.send_commands_requested.connect(self._send_commands_default_delay)
         self.tab_full.send_operation_requested.connect(self._send_operation_with_delay)
+        self.tab_full.tftp_server_starting.connect(lambda: self.tab_usb.stop_local_tftp_server(silent=True))
+        self.tab_usb.tftp_server_starting.connect(lambda: self.tab_full.stop_local_tftp_server(silent=True))
         self.tab_full.pause_requested.connect(self.engine.pause_script)
         self.tab_full.resume_requested.connect(self.engine.resume_script)
         self.tab_full.cancel_requested.connect(self.engine.cancel_script)
         self.tab_full.backup_running_config_requested.connect(self._read_running_config)
         idx2 = self.tabs.addTab(self._wrap_scrollable(self.tab_full), "3. Config Completa")
-        self.tabs.setTabToolTip(idx2, "Invio Configurazione Completa da File (Console) o da Chiavetta USB")
+        self.tabs.setTabToolTip(idx2, "Invio Configurazione Completa da File (Console), Chiavetta USB o Server TFTP Integrato")
 
         self.tab_quick = QuickConfigTab()
         self.tab_quick.send_commands_requested.connect(self._send_commands_default_delay)
@@ -593,6 +595,7 @@ class MainWindow(QMainWindow):
 
     def _on_lan_host_changed(self, text: str) -> None:
         self.tab_usb.set_lan_host(text)
+        self.tab_full.set_lan_host(text)
 
     def _refresh_ports(self) -> None:
         previous = self.port_combo.currentData()
@@ -1357,6 +1360,7 @@ class MainWindow(QMainWindow):
         self._close_update_progress_dialog()
         self.tab_logs.cleanup()
         self.tab_usb.cleanup()
+        self.tab_full.cleanup()
         self.engine.disconnect()
         for worker in (
             self.tab_cloud._catalog_worker,

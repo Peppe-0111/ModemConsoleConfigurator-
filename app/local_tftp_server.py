@@ -48,8 +48,14 @@ class SingleFileTftpServer:
         on_log: Callable[[str], None] | None = None,
         on_progress: Callable[[int, int], None] | None = None,
         on_completed: Callable[[str], None] | None = None,
+        served_filename: str | None = None,
     ) -> None:
         self.file_path = Path(file_path)
+        self.served_filename = (
+            Path(served_filename.replace("\\", "/")).name.strip()
+            if served_filename and served_filename.strip()
+            else self.file_path.name
+        )
         self.requested_port = int(port)
         self.bind_host = bind_host
         self.on_log = on_log
@@ -130,8 +136,8 @@ class SingleFileTftpServer:
         return actual_port
 
     def _serve_loop(self, sock: socket.socket) -> None:
-        expected_name = self.file_path.name
-        expected_lower = expected_name.lower()
+        expected_name = self.served_filename
+        accepted_lower = {expected_name.lower(), self.file_path.name.lower()}
 
         while not self._stop_event.is_set():
             try:
@@ -157,7 +163,7 @@ class SingleFileTftpServer:
                 continue
 
             clean_req = Path(req_name.replace("\\", "/")).name
-            if clean_req.lower() != expected_lower:
+            if clean_req.lower() not in accepted_lower:
                 self._emit_log(
                     f"Richiesta TFTP da {client_addr[0]} per '{req_name}' ignorata (file attivo: '{expected_name}')."
                 )
@@ -201,8 +207,13 @@ class SingleFileTftpServer:
             except ValueError:
                 pass
 
+        alias_note = (
+            f" (da '{self.file_path.name}')"
+            if self.served_filename.lower() != self.file_path.name.lower()
+            else ""
+        )
         self._emit_log(
-            f"Router {client_ip} connesso in TFTP! Invio '{self.file_path.name}' "
+            f"Router {client_ip} connesso in TFTP! Invio '{self.served_filename}'{alias_note} "
             f"({total_size / (1024 * 1024):.2f} MB, blksize={blksize})..."
         )
 

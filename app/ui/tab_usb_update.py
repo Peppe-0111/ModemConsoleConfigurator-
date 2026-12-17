@@ -31,14 +31,17 @@ from PySide6.QtWidgets import (
 from app.app_logger import get_app_logger
 from app.command_builder import (
     CommandBuildError,
+    build_tftp_config_commands,
     build_tftp_lan_setup_commands,
     build_usb_list_commands,
     build_usb_update_commands,
+    is_huawei_profile,
+    resolve_tftp_config_filename,
 )
 from app.credentials_manager import CredentialsManager
 from app.local_http_server import SingleFileHttpServer, detect_local_ip_for_target
 from app.local_tftp_server import SingleFileTftpServer
-from app.models import DeviceProfile, UsbUpdateRequest
+from app.models import DeviceProfile, TftpConfigRequest, UsbUpdateRequest
 from app.serial_engine import SerialConsoleEngine
 from app.web_upgrader import (
     WebUpgradeError,
@@ -160,6 +163,7 @@ class UsbUpdateTab(QWidget):
     send_commands_requested = Signal(list, str)  # (commands, description)
     send_operation_requested = Signal(list, str, bool, str)  # (commands, description, wait_for_prompt, reboot_kind)
     reboot_prompt_requested = Signal(str, str)  # (description, reboot_kind)
+    tftp_server_starting = Signal()
     _http_srv_log = Signal(str)
     _http_srv_progress = Signal(int, int)
     _http_srv_completed = Signal(str)
@@ -1149,17 +1153,35 @@ class UsbUpdateTab(QWidget):
         # Rileva automaticamente l'IP ottenuto dal PC dopo ~4.5 secondi (tempo di negoziazione DHCP Windows)
         QTimer.singleShot(4500, self._detect_tftp_pc_ip)
 
+    def _get_tftp_served_filename(self) -> str:
+        file_str = self.tftp_file_edit.text().strip()
+        if not file_str:
+            return ""
+        kind = str(self.tftp_type_combo.currentData() or "firmware")
+        if kind == "config":
+            return resolve_tftp_config_filename(self._profile, file_str)
+        return Path(file_str).name
+
     def _build_tftp_commands(self) -> list[str]:
         file_str = self.tftp_file_edit.text().strip()
         if not file_str:
             return []
-        filename = Path(file_str).name
         pc_ip = self.tftp_pc_ip_edit.text().strip() or "192.168.1.2"
         kind = str(self.tftp_type_combo.currentData() or "firmware")
 
         if kind == "config":
-            tpl_key = "tftp_config"
-        elif filename.lower().endswith(".pat") and self._profile and "tftp_patch" in self._profile.templates:
+            return build_tftp_config_commands(
+                self._profile,
+                TftpConfigRequest(
+                    pc_ip=pc_ip,
+                    config_file=file_str,
+                    mode="startup",
+                    include_reload=self.chk_tftp_reload.isChecked(),
+                ),
+            )
+
+        filename = Path(file_str).name
+        if filename.lower().endswith(".pat") and self._profile and "tftp_patch" in self._profile.templates:
             tpl_key = "tftp_patch"
         else:
             tpl_key = "tftp_firmware"
@@ -1171,21 +1193,29 @@ class UsbUpdateTab(QWidget):
             cmds = [f"tftp {pc_ip} get {filename}"]
 
         if self.chk_tftp_reload.isChecked() and self._profile:
-            reload_key = "usb_config_reload" if kind == "config" else "usb_reload"
-            reload_tpl = self._profile.templates.get(reload_key) or self._profile.templates.get("usb_reload", ["reload"])
+            reload_tpl = self._profile.templates.get("usb_reload", ["reload"])
             cmds.extend(reload_tpl)
         return cmds
 
     def _refresh_tftp_preview(self) -> None:
         if not hasattr(self, "tftp_preview_edit"):
             return
-        if not self.tftp_file_edit.text().strip():
+        file_str = self.tftp_file_edit.text().strip()
+        if not file_str:
             self.tftp_preview_edit.setPlainText(
                 "# Seleziona un file Firmware/Patch (.cc/.pat/.bin/.bg8544e) o Config (.cfg/.usr/.txt) dal PC."
             )
             return
         cmds = self._build_tftp_commands()
-        self.tftp_preview_edit.setPlainText("\n".join(cmds))
+        kind = str(self.tftp_type_combo.currentData() or "firmware")
+        orig_name = Path(file_str).name
+        served_name = self._get_tftp_served_filename()
+        header = (
+            f"# Huawei VRP: '{orig_name}' verrà esposto e caricato automaticamente come '{served_name}'\n"
+            if kind == "config" and is_huawei_profile(self._profile) and orig_name.lower().endswith(".txt")
+            else ""
+        )
+        self.tftp_preview_edit.setPlainText(header + "\n".join(cmds))
 
     def _ensure_tftp_server_started(self) -> bool:
         file_str = self.tftp_file_edit.text().strip()
@@ -1193,14 +1223,18 @@ class UsbUpdateTab(QWidget):
             QMessageBox.warning(self, "File mancante", "Seleziona prima un file valido dal PC.")
             return False
 
+        self.tftp_server_starting.emit()
         self.stop_local_tftp_server(silent=True)
+        src_path = Path(file_str)
+        served_name = self._get_tftp_served_filename() or src_path.name
         port = int(self.tftp_port_spin.value())
         srv = SingleFileTftpServer(
-            file_path=Path(file_str),
+            file_path=src_path,
             port=port,
             on_log=self._tftp_srv_log.emit,
             on_progress=self._tftp_srv_progress.emit,
             on_completed=self._tftp_srv_completed.emit,
+            served_filename=served_name,
         )
         try:
             actual_port = srv.start()
@@ -1212,15 +1246,16 @@ class UsbUpdateTab(QWidget):
         self._local_tftp_server = srv
         self.tftp_progress.setValue(0)
         self.btn_tftp_stop.setEnabled(True)
+        rename_note = f" (da '{src_path.name}')" if served_name.lower() != src_path.name.lower() else ""
         self.tftp_status_label.setText(
-            f"Server TFTP ATTIVO su UDP {actual_port} ({self.tftp_pc_ip_edit.text().strip()}) -> {Path(file_str).name}"
+            f"Server TFTP ATTIVO su UDP {actual_port} ({self.tftp_pc_ip_edit.text().strip()}) -> {served_name}{rename_note}"
         )
         self.tftp_log.appendPlainText(
-            f"[TFTP] Server avviato su porta UDP {actual_port}, pronto per '{Path(file_str).name}'."
+            f"[TFTP] Server avviato su porta UDP {actual_port}, pronto per '{served_name}'{rename_note}."
         )
         get_app_logger().info(
             "TFTP",
-            f"Server TFTP avviato su UDP {actual_port} ({Path(file_str).name}).",
+            f"Server TFTP avviato su UDP {actual_port} ({served_name}{rename_note}).",
         )
         return True
 

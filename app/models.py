@@ -153,6 +153,15 @@ class UsbConfigCopyRequest:
 
 
 @dataclass
+class TftpConfigRequest:
+    pc_ip: str
+    config_file: str
+    mode: str = "startup"  # startup (flash/startup/userconf) | direct (running/defaultconf)
+    include_reload: bool = False
+    custom_command: str = ""
+
+
+@dataclass
 class LanIpRequest:
     interface: str
     ip_address: str

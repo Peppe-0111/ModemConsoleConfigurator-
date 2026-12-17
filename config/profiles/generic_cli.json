@@ -54,6 +54,12 @@
     "usb_config_reload": [
       "reboot"
     ],
+    "tftp_config": [
+      "copy tftp://{pc_ip}/{filename} startup-config"
+    ],
+    "tftp_config_direct": [
+      "copy tftp://{pc_ip}/{filename} running-config"
+    ],
     "lan_ip_change": [
       "configure",
       "interface {interface}",

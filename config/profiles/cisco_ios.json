@@ -98,6 +98,11 @@
       "copy tftp://{pc_ip}/{filename} nvram:startup-config",
       ""
     ],
+    "tftp_config_direct": [
+      "copy tftp://{pc_ip}/{filename} system:running-config",
+      "",
+      "write memory"
+    ],
     "tftp_setup_lan": [
       "configure terminal",
       "interface {tftp_lan_iface}",

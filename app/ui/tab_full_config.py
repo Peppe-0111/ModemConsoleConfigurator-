@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -31,32 +32,49 @@ from PySide6.QtWidgets import (
 from app.app_logger import get_app_logger
 from app.command_builder import (
     CommandBuildError,
+    build_tftp_config_commands,
+    build_tftp_lan_setup_commands,
     build_usb_config_copy_commands,
     build_usb_config_list_commands,
     extract_placeholders,
+    is_huawei_profile,
+    normalize_config_filename_for_profile,
     prepare_config_lines,
     render_placeholders,
+    resolve_tftp_config_filename,
 )
 from app.full_config_analyzer import analyze_full_config
-from app.models import DeviceProfile, UsbConfigCopyRequest
+from app.local_http_server import detect_local_ip_for_target
+from app.local_tftp_server import SingleFileTftpServer
+from app.models import DeviceProfile, TftpConfigRequest, UsbConfigCopyRequest
 
 
 class FullConfigTab(QWidget):
-    """Permette di selezionare un file configurazione completo, personalizzarlo e inviarlo via console."""
+    """Permette di selezionare un file configurazione completo, personalizzarlo e inviarlo via console, USB o TFTP."""
 
     send_script_requested = Signal(list, int, str)  # (lines, delay_ms, description)
-    send_commands_requested = Signal(list, str)  # (lines, description) per elenco file USB
+    send_commands_requested = Signal(list, str)  # (lines, description) per elenco file USB / setup LAN TFTP
     send_operation_requested = Signal(list, int, str, bool, str)  # (lines, delay_ms, desc, wait_for_prompt, reboot_kind)
+    tftp_server_starting = Signal()
     pause_requested = Signal()
     resume_requested = Signal()
     cancel_requested = Signal()
     backup_running_config_requested = Signal()
+    _tftp_srv_log = Signal(str)
+    _tftp_srv_progress = Signal(int, int)
+    _tftp_srv_completed = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._profile: DeviceProfile | None = None
         self._raw_file_text: str = ""
         self._paused: bool = False
+        self._local_tftp_server: SingleFileTftpServer | None = None
+        self._tftp_temp_dir: tempfile.TemporaryDirectory[str] | None = None
+        self._lan_target_host: str = "192.168.1.1"
+        self._tftp_srv_log.connect(self._on_tftp_server_log)
+        self._tftp_srv_progress.connect(self._on_tftp_server_progress)
+        self._tftp_srv_completed.connect(self._on_tftp_server_completed)
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -183,6 +201,9 @@ class FullConfigTab(QWidget):
 
         # ---- Subtab 2: Copia Configurazione Completa da Chiavetta USB (per Modem) ----
         self.mode_tabs.addTab(self._build_usb_config_subtab(), "Copia da Chiavetta USB (per Modem)")
+
+        # ---- Subtab 3: Caricamento Configurazione Completa via TFTP (Server Integrato) ----
+        self.mode_tabs.addTab(self._build_tftp_config_subtab(), "Caricamento via TFTP")
         outer.addWidget(self.mode_tabs, 1)
 
     def _build_usb_config_subtab(self) -> QWidget:
@@ -267,6 +288,200 @@ class FullConfigTab(QWidget):
         v_layout.addWidget(prev_group, 1)
         return widget
 
+    def _build_tftp_config_subtab(self) -> QWidget:
+        widget = QWidget()
+        v_layout = QVBoxLayout(widget)
+        v_layout.setContentsMargins(6, 6, 6, 6)
+        v_layout.setSpacing(8)
+
+        self.tftp_vendor_hint = QLabel(
+            "Carica una configurazione completa sul modem tramite il Server TFTP integrato (UDP 69). "
+            "I comandi CLI si adattano al profilo attivo (Huawei, Cisco, Aethra, ADB, Imola, TP-Link). "
+            "Su Huawei i file .txt vengono automaticamente esposti e caricati con estensione .cfg."
+        )
+        self.tftp_vendor_hint.setObjectName("hintLabel")
+        self.tftp_vendor_hint.setWordWrap(True)
+        v_layout.addWidget(self.tftp_vendor_hint)
+
+        # Passo 1 opzionale: LAN + DHCP temporanea per modem sbiancati
+        lan_grp = QGroupBox("Passo 1 (Opzionale — Modem Sbiancato) — Configura LAN + DHCP Temporanea via Console")
+        lan_form = QFormLayout(lan_grp)
+        lan_form.setSpacing(6)
+
+        lan_row = QHBoxLayout()
+        self.tftp_lan_iface_combo = QComboBox()
+        self.tftp_lan_iface_combo.setEditable(True)
+        self.tftp_lan_iface_combo.setMinimumWidth(165)
+        self.tftp_lan_iface_combo.setToolTip("Porta LAN del modem collegata al PC (es. GigabitEthernet0/0/0, Vlanif1, eth0)")
+        lan_row.addWidget(self.tftp_lan_iface_combo)
+
+        lan_row.addWidget(QLabel("IP Modem:"))
+        self.tftp_router_ip_edit = QLineEdit("192.168.1.1")
+        self.tftp_router_ip_edit.setFixedWidth(110)
+        lan_row.addWidget(self.tftp_router_ip_edit)
+
+        lan_row.addWidget(QLabel("Mask:"))
+        self.tftp_router_mask_edit = QLineEdit("255.255.255.0")
+        self.tftp_router_mask_edit.setFixedWidth(110)
+        lan_row.addWidget(self.tftp_router_mask_edit)
+
+        self.chk_tftp_lan_dhcp = QCheckBox("Attiva DHCP")
+        self.chk_tftp_lan_dhcp.setChecked(True)
+        lan_row.addWidget(self.chk_tftp_lan_dhcp)
+        lan_row.addStretch()
+        lan_form.addRow("Porta LAN / IP:", lan_row)
+
+        lan_btn_row = QHBoxLayout()
+        self.btn_tftp_setup_lan = QPushButton("1. Configura LAN + DHCP sul Modem")
+        self.btn_tftp_setup_lan.setObjectName("primaryButton")
+        self.btn_tftp_setup_lan.setToolTip(
+            "Invia via console IP LAN + server DHCP temporaneo sul modem così Windows riceve subito un IP sulla porta LAN"
+        )
+        self.btn_tftp_setup_lan.clicked.connect(self._send_tftp_lan_setup)
+        lan_btn_row.addWidget(self.btn_tftp_setup_lan)
+
+        self.btn_tftp_preview_lan = QPushButton("Mostra Comandi LAN")
+        self.btn_tftp_preview_lan.clicked.connect(self._preview_tftp_lan_setup)
+        lan_btn_row.addWidget(self.btn_tftp_preview_lan)
+        lan_btn_row.addStretch()
+        lan_form.addRow("", lan_btn_row)
+        v_layout.addWidget(lan_grp)
+
+        # Passo 2: File configurazione & Server TFTP integrato
+        srv_grp = QGroupBox("Passo 2 — File Configurazione Completa & Server TFTP Integrato (UDP 69)")
+        form = QFormLayout(srv_grp)
+        form.setSpacing(6)
+
+        file_row = QHBoxLayout()
+        self.tftp_file_edit = QLineEdit()
+        self.tftp_file_edit.setReadOnly(True)
+        self.tftp_file_edit.setPlaceholderText("Seleziona file configurazione (.cfg, .txt, .usr, .conf, .rsc)...")
+        self.tftp_file_edit.textChanged.connect(self._refresh_tftp_preview)
+        file_row.addWidget(self.tftp_file_edit, 1)
+
+        self.btn_tftp_pick = QPushButton("Seleziona File...")
+        self.btn_tftp_pick.setObjectName("primaryButton")
+        self.btn_tftp_pick.clicked.connect(self._pick_tftp_file)
+        file_row.addWidget(self.btn_tftp_pick)
+
+        self.btn_tftp_from_editor = QPushButton("Usa Config Scheda 1")
+        self.btn_tftp_from_editor.setToolTip(
+            "Usa la configurazione attualmente aperta/modificata nella scheda 'Invio da File Locale (Console)'"
+        )
+        self.btn_tftp_from_editor.clicked.connect(self._use_editor_config_for_tftp)
+        file_row.addWidget(self.btn_tftp_from_editor)
+        form.addRow("File Locale:", file_row)
+
+        # Avviso automatico Huawei (.txt -> .cfg) + pulsante opzionale rinomina su disco
+        self.tftp_huawei_note_widget = QWidget()
+        hw_row = QHBoxLayout(self.tftp_huawei_note_widget)
+        hw_row.setContentsMargins(0, 0, 0, 0)
+        hw_row.setSpacing(8)
+        self.tftp_huawei_note_label = QLabel("")
+        self.tftp_huawei_note_label.setWordWrap(True)
+        self.tftp_huawei_note_label.setStyleSheet("color: #f59e0b; font-weight: 600;")
+        hw_row.addWidget(self.tftp_huawei_note_label, 1)
+
+        self.btn_tftp_rename_cfg = QPushButton("Rinomina file locale in .cfg")
+        self.btn_tftp_rename_cfg.setToolTip("Rinomina subito il file .txt sul PC in .cfg")
+        self.btn_tftp_rename_cfg.clicked.connect(self._rename_local_tftp_txt_to_cfg)
+        hw_row.addWidget(self.btn_tftp_rename_cfg)
+        self.tftp_huawei_note_widget.setVisible(False)
+        form.addRow("", self.tftp_huawei_note_widget)
+
+        net_row = QHBoxLayout()
+        self.tftp_pc_ip_edit = QLineEdit(detect_local_ip_for_target(self._lan_target_host))
+        self.tftp_pc_ip_edit.setPlaceholderText("IP LAN del PC (es. 192.168.1.2)")
+        self.tftp_pc_ip_edit.textChanged.connect(self._refresh_tftp_preview)
+        net_row.addWidget(self.tftp_pc_ip_edit, 1)
+
+        btn_tftp_ip = QPushButton("Rileva IP PC")
+        btn_tftp_ip.clicked.connect(self._detect_tftp_pc_ip)
+        net_row.addWidget(btn_tftp_ip)
+
+        net_row.addWidget(QLabel("Porta UDP:"))
+        self.tftp_port_spin = QSpinBox()
+        self.tftp_port_spin.setRange(1, 65535)
+        self.tftp_port_spin.setValue(69)
+        net_row.addWidget(self.tftp_port_spin)
+        form.addRow("IP Server TFTP (PC):", net_row)
+
+        mode_row = QHBoxLayout()
+        self.tftp_mode_combo = QComboBox()
+        self.tftp_mode_combo.addItem("Startup / Flash / userconf (Consigliato)", "startup")
+        self.tftp_mode_combo.addItem("Caricamento diretto / Running / defaultconf", "direct")
+        self.tftp_mode_combo.currentIndexChanged.connect(self._refresh_tftp_preview)
+        mode_row.addWidget(self.tftp_mode_combo, 1)
+
+        self.tftp_reload_chk = QCheckBox("Riavvia automaticamente (senza chiedere)")
+        self.tftp_reload_chk.setChecked(False)
+        self.tftp_reload_chk.setToolTip(
+            "Se deselezionato (consigliato), l'app attende la fine del download TFTP, imposta la configurazione "
+            "e poi chiede se effettuare il riavvio"
+        )
+        self.tftp_reload_chk.stateChanged.connect(self._refresh_tftp_preview)
+        mode_row.addWidget(self.tftp_reload_chk)
+        form.addRow("Modalità caricamento:", mode_row)
+
+        self.tftp_status_label = QLabel("Server TFTP locale: fermo.")
+        self.tftp_status_label.setObjectName("hintLabel")
+        form.addRow("Stato Server:", self.tftp_status_label)
+        v_layout.addWidget(srv_grp)
+
+        # Passo 3: Anteprima comandi CLI, avvio server TFTP e log
+        cmd_grp = QGroupBox("Comandi CLI TFTP Generati per il Modem Attivo (modificabili prima dell'invio)")
+        cmd_layout = QVBoxLayout(cmd_grp)
+        cmd_layout.setSpacing(6)
+
+        self.tftp_preview_edit = QPlainTextEdit()
+        self.tftp_preview_edit.setObjectName("codeEditor")
+        self.tftp_preview_edit.setMaximumHeight(95)
+        self.tftp_preview_edit.setPlaceholderText(
+            "Seleziona un file di configurazione per vedere i comandi TFTP specifici del modem..."
+        )
+        cmd_layout.addWidget(self.tftp_preview_edit)
+
+        btn_row = QHBoxLayout()
+        btn_tftp_regen = QPushButton("Rigenera")
+        btn_tftp_regen.clicked.connect(self._refresh_tftp_preview)
+        btn_row.addWidget(btn_tftp_regen)
+
+        btn_tftp_copy = QPushButton("Copia Comandi")
+        btn_tftp_copy.clicked.connect(self._copy_tftp_commands)
+        btn_row.addWidget(btn_tftp_copy)
+        btn_row.addStretch()
+
+        self.btn_tftp_start_send = QPushButton("Avvia Server TFTP && Invia Comandi Console")
+        self.btn_tftp_start_send.setObjectName("successButton")
+        self.btn_tftp_start_send.clicked.connect(self._start_tftp_and_send_cli)
+        btn_row.addWidget(self.btn_tftp_start_send)
+
+        self.btn_tftp_only = QPushButton("Solo Avvia Server")
+        self.btn_tftp_only.clicked.connect(self._start_tftp_only)
+        btn_row.addWidget(self.btn_tftp_only)
+
+        self.btn_tftp_stop = QPushButton("Ferma Server")
+        self.btn_tftp_stop.setEnabled(False)
+        self.btn_tftp_stop.clicked.connect(self.stop_local_tftp_server)
+        btn_row.addWidget(self.btn_tftp_stop)
+        cmd_layout.addLayout(btn_row)
+
+        self.tftp_progress = QProgressBar()
+        self.tftp_progress.setRange(0, 100)
+        self.tftp_progress.setValue(0)
+        self.tftp_progress.setFormat("Download TFTP verso router: %p%")
+        cmd_layout.addWidget(self.tftp_progress)
+
+        self.tftp_log = QPlainTextEdit()
+        self.tftp_log.setObjectName("codeEditor")
+        self.tftp_log.setReadOnly(True)
+        self.tftp_log.setMaximumHeight(95)
+        self.tftp_log.setPlaceholderText("Log server TFTP integrato (connessione del router e stato download)...")
+        cmd_layout.addWidget(self.tftp_log)
+
+        v_layout.addWidget(cmd_grp, 1)
+        return widget
+
     def set_profile(self, profile: DeviceProfile) -> None:
         self._profile = profile
         default_delay = int(profile.serial.get("line_delay_ms", 120))
@@ -280,19 +495,32 @@ class FullConfigTab(QWidget):
         # Aggiorna etichette modalità ed istruzioni specifiche del modem
         pid = profile.id.lower()
         self.usb_mode_combo.blockSignals(True)
+        self.tftp_mode_combo.blockSignals(True)
         if "huawei" in pid:
             self.usb_mode_combo.setItemText(0, "Huawei: Copia in flash:/ + startup saved-configuration (Consigliato)")
             self.usb_mode_combo.setItemText(1, "Huawei: Imposta startup direttamente da usb0:/")
             self.usb_vendor_hint.setText(
                 f"Profilo attivo: {profile.name} — Copia il file dalla chiavetta ({default_usb}) in flash:/ "
-                "e lo imposta come startup saved-configuration (con riavvio opzionale rispondendo N al salvataggio vecchia conf)."
+                "e lo imposta come startup saved-configuration. Se il file su USB è .txt viene rinominato automaticamente in .cfg."
+            )
+            self.tftp_mode_combo.setItemText(0, "Huawei: tftp get (.cfg) + startup saved-configuration (Consigliato)")
+            self.tftp_mode_combo.setItemText(1, "Huawei: tftp get (.cfg) + startup saved-configuration")
+            self.tftp_vendor_hint.setText(
+                f"Profilo attivo: {profile.name} — Scarica il file via TFTP sul modem e lo imposta con "
+                "'startup saved-configuration'. Se il file locale è .txt viene esposto e rinominato automaticamente in .cfg."
             )
         elif "aethra" in pid:
-            self.usb_mode_combo.setItemText(0, "Aethra: download FROM-DISK -> defaultconf (+ restart restore-default-conf)")
-            self.usb_mode_combo.setItemText(1, "Aethra: download FROM-DISK -> userconf (+ restart)")
+            self.usb_mode_combo.setItemText(0, "Aethra: download FROM-DISK -> userconf (+ restart no-save-conf)")
+            self.usb_mode_combo.setItemText(1, "Aethra: download FROM-DISK -> defaultconf (+ restart restore-default-conf)")
             self.usb_vendor_hint.setText(
                 f"Profilo attivo: {profile.name} — Procedura ufficiale Aethra ATOS-NT da chiavetta USB ({default_usb}, es. f: o e:): "
-                "usa 'download FROM-DISK' verso defaultconf (per file .usr/.txt) o userconf."
+                "usa 'download FROM-DISK' verso userconf o defaultconf (per file .usr/.txt)."
+            )
+            self.tftp_mode_combo.setItemText(0, "Aethra: download tftp -> userconf (Consigliato + restart no-save-conf)")
+            self.tftp_mode_combo.setItemText(1, "Aethra: download tftp -> defaultconf (+ restart restore-default-conf)")
+            self.tftp_vendor_hint.setText(
+                f"Profilo attivo: {profile.name} — Scarica la configurazione via TFTP con 'download tftp <file> <IP_PC> userconf' "
+                "oppure 'defaultconf'."
             )
         elif "cisco" in pid:
             self.usb_mode_combo.setItemText(0, "Cisco: Copia in nvram:startup-config (Consigliato + reload)")
@@ -301,11 +529,21 @@ class FullConfigTab(QWidget):
                 f"Profilo attivo: {profile.name} — Copia la configurazione da chiavetta ({default_usb}) in startup-config "
                 "oppure la unisce direttamente in running-config."
             )
+            self.tftp_mode_combo.setItemText(0, "Cisco: copy tftp:// -> nvram:startup-config (Consigliato + reload)")
+            self.tftp_mode_combo.setItemText(1, "Cisco: copy tftp:// -> system:running-config (Merge live + wr)")
+            self.tftp_vendor_hint.setText(
+                f"Profilo attivo: {profile.name} — Copia la configurazione via TFTP in startup-config oppure direttamente in running-config."
+            )
         elif "mikrotik" in pid:
             self.usb_mode_combo.setItemText(0, "MikroTik: /import file script .rsc da USB")
             self.usb_mode_combo.setItemText(1, "MikroTik: /system backup load (.backup) da USB")
             self.usb_vendor_hint.setText(
                 f"Profilo attivo: {profile.name} — Importa script .rsc o ripristina .backup dalla chiavetta USB."
+            )
+            self.tftp_mode_combo.setItemText(0, "MikroTik: Comando TFTP generico (modificabile)")
+            self.tftp_mode_combo.setItemText(1, "MikroTik: Comando TFTP generico (modificabile)")
+            self.tftp_vendor_hint.setText(
+                f"Profilo attivo: {profile.name} — Puoi adattare manualmente i comandi prima dell'invio."
             )
         else:
             self.usb_mode_combo.setItemText(0, f"{profile.vendor}: Copia / Carica configurazione da USB (Startup)")
@@ -313,8 +551,45 @@ class FullConfigTab(QWidget):
             self.usb_vendor_hint.setText(
                 f"Profilo attivo: {profile.name} — Percorso USB predefinito: {default_usb}."
             )
+            self.tftp_mode_combo.setItemText(0, f"{profile.vendor}: Carica configurazione via TFTP (Startup)")
+            self.tftp_mode_combo.setItemText(1, f"{profile.vendor}: Caricamento diretto via TFTP")
+            self.tftp_vendor_hint.setText(
+                f"Profilo attivo: {profile.name} — Avvia il server TFTP integrato sul PC e invia i comandi CLI al modem."
+            )
         self.usb_mode_combo.blockSignals(False)
+        self.tftp_mode_combo.blockSignals(False)
+
+        # Popola porte LAN per setup temporaneo TFTP
+        def_tftp_lan = str(
+            profile.cli.get("default_tftp_lan_interface")
+            or profile.cli.get("default_lan_interface")
+            or "GigabitEthernet0/0/0"
+        )
+        candidates: list[str] = [def_tftp_lan]
+        for key in ("lan_interfaces", "port_interfaces"):
+            for item in profile.cli.get(key, []):
+                s = str(item)
+                if s and s not in candidates:
+                    candidates.append(s)
+        self.tftp_lan_iface_combo.blockSignals(True)
+        self.tftp_lan_iface_combo.clear()
+        for c in candidates:
+            self.tftp_lan_iface_combo.addItem(c)
+        self.tftp_lan_iface_combo.setCurrentText(def_tftp_lan)
+        self.tftp_lan_iface_combo.blockSignals(False)
+
+        if profile.connection.get("host"):
+            self._lan_target_host = str(profile.connection["host"])
+            self.tftp_pc_ip_edit.setText(detect_local_ip_for_target(self._lan_target_host))
+
         self._refresh_usb_preview()
+        self._refresh_tftp_preview()
+
+    def set_lan_host(self, host: str) -> None:
+        if host.strip():
+            self._lan_target_host = host.strip()
+            self.tftp_pc_ip_edit.setText(detect_local_ip_for_target(self._lan_target_host))
+            self._refresh_tftp_preview()
 
     def _list_usb_files(self) -> None:
         if not self._profile:
@@ -403,6 +678,8 @@ class FullConfigTab(QWidget):
         self.editor.setPlainText(content)
         self._populate_vars(content)
         self._analyze_and_show_summary(content)
+        if not self.tftp_file_edit.text().strip():
+            self.tftp_file_edit.setText(file_path)
 
     def _analyze_and_show_summary(self, text: str) -> None:
         summary = analyze_full_config(text)
@@ -414,15 +691,23 @@ class FullConfigTab(QWidget):
         if not text.strip():
             QMessageBox.warning(self, "Editor vuoto", "Non c'è alcuna configurazione da salvare.")
             return
-        suggested = "config_modificata.txt"
+        is_hw = is_huawei_profile(self._profile) or analyze_full_config(text).vendor == "Huawei"
+        default_ext = ".cfg" if is_hw else ".txt"
+        suggested = f"config_modificata{default_ext}"
         if self.file_path_edit.text().strip():
             p = Path(self.file_path_edit.text().strip())
-            suggested = str(p.with_name(f"{p.stem}_modificata{p.suffix or '.txt'}"))
+            ext = ".cfg" if (is_hw and p.suffix.lower() in ("", ".txt")) else (p.suffix or default_ext)
+            suggested = str(p.with_name(f"{p.stem}_modificata{ext}"))
+        file_filter = (
+            "File Configurazione Huawei (*.cfg);;File Configurazione (*.cfg *.txt *.usr);;Tutti i file (*.*)"
+            if is_hw
+            else "File Configurazione (*.txt *.cfg *.usr);;Tutti i file (*.*)"
+        )
         out_path, _ = QFileDialog.getSaveFileName(
             self,
             "Salva configurazione modificata",
             suggested,
-            "File Configurazione (*.txt *.cfg *.usr);;Tutti i file (*.*)",
+            file_filter,
         )
         if not out_path:
             return
@@ -432,6 +717,323 @@ class FullConfigTab(QWidget):
         except OSError as exc:
             get_app_logger().exception("CONFIG", f"Errore salvataggio file configurazione '{out_path}': {exc}", exc)
             QMessageBox.critical(self, "Errore salvataggio", str(exc))
+
+    # ---- Azioni Subtab 3: Caricamento Configurazione Completa via TFTP ----
+    def _pick_tftp_file(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Seleziona file configurazione completa da caricare via TFTP",
+            "",
+            "File Configurazione (*.cfg *.txt *.usr *.conf *.rsc *.cli);;Tutti i file (*.*)",
+        )
+        if not file_path:
+            return
+        self.tftp_file_edit.setText(file_path)
+        self.tftp_log.appendPlainText(f"[FILE] Selezionato: {file_path}")
+        self._refresh_tftp_preview()
+
+    def _use_editor_config_for_tftp(self) -> None:
+        text = self.editor.toPlainText()
+        if not text.strip():
+            QMessageBox.warning(
+                self,
+                "Editor vuoto",
+                "Carica prima un file o incolla una configurazione nella scheda 'Invio da File Locale (Console)'.",
+            )
+            return
+
+        orig_path_str = self.file_path_edit.text().strip()
+        if orig_path_str and Path(orig_path_str).is_file() and text == self._raw_file_text:
+            self.tftp_file_edit.setText(orig_path_str)
+            self.tftp_log.appendPlainText(f"[FILE] Caricato file dalla Scheda 1: {orig_path_str}")
+            self._refresh_tftp_preview()
+            return
+
+        # L'utente ha modificato il testo nell'editor (o lo ha incollato): salva in un file temporaneo pronto per TFTP
+        if self._tftp_temp_dir is None:
+            self._tftp_temp_dir = tempfile.TemporaryDirectory(prefix="mcc_tftp_cfg_")
+        base_name = Path(orig_path_str).name if orig_path_str else "config_completa.cfg"
+        is_hw = is_huawei_profile(self._profile) or analyze_full_config(text).vendor == "Huawei"
+        if is_hw and not base_name.lower().endswith((".cfg", ".zip")):
+            base_name = Path(base_name).stem + ".cfg"
+        safe_name = resolve_tftp_config_filename(self._profile, base_name) or "config_completa.cfg"
+        out_path = Path(self._tftp_temp_dir.name) / safe_name
+        out_path.write_text(text, encoding="utf-8")
+        self.tftp_file_edit.setText(str(out_path))
+        self.tftp_log.appendPlainText(f"[FILE] Configurazione modificata preparata per TFTP: {safe_name}")
+        self._refresh_tftp_preview()
+
+    def _rename_local_tftp_txt_to_cfg(self) -> None:
+        file_str = self.tftp_file_edit.text().strip()
+        if not file_str:
+            return
+        src = Path(file_str)
+        if not src.is_file() or not src.name.lower().endswith(".txt"):
+            return
+        dst = src.with_name(normalize_config_filename_for_profile(self._profile, src.name))
+        if dst == src:
+            return
+        if dst.exists():
+            reply = QMessageBox.question(
+                self,
+                "File .cfg già esistente",
+                f"Esiste già il file:\n{dst}\n\nVuoi sovrascriverlo con '{src.name}'?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+            try:
+                dst.unlink()
+            except OSError as exc:
+                QMessageBox.critical(self, "Errore rinomina", f"Impossibile sovrascrivere '{dst}':\n{exc}")
+                return
+        try:
+            src.rename(dst)
+        except OSError as exc:
+            get_app_logger().exception("CONFIG", f"Errore rinomina '{src}' -> '{dst}': {exc}", exc)
+            QMessageBox.critical(self, "Errore rinomina", f"Impossibile rinominare il file:\n{exc}")
+            return
+
+        if self.file_path_edit.text().strip() == str(src):
+            self.file_path_edit.setText(str(dst))
+        self.tftp_file_edit.setText(str(dst))
+        self.tftp_log.appendPlainText(f"[HUAWEI] File locale rinominato: '{src.name}' -> '{dst.name}'.")
+        get_app_logger().info("CONFIG", f"File Huawei rinominato in .cfg: {dst}")
+        self._refresh_tftp_preview()
+
+    def _detect_tftp_pc_ip(self) -> None:
+        target = self.tftp_router_ip_edit.text().strip() or self._lan_target_host
+        detected = detect_local_ip_for_target(target)
+        self.tftp_pc_ip_edit.setText(detected)
+        self.tftp_log.appendPlainText(f"[LAN] IP locale del PC rilevato verso {target}: {detected}")
+        self._refresh_tftp_preview()
+
+    def _build_tftp_lan_commands(self) -> list[str]:
+        if not self._profile:
+            raise CommandBuildError("Seleziona prima un profilo dispositivo.")
+        return build_tftp_lan_setup_commands(
+            self._profile,
+            interface=self.tftp_lan_iface_combo.currentText(),
+            router_ip=self.tftp_router_ip_edit.text(),
+            mask_or_cidr=self.tftp_router_mask_edit.text(),
+            enable_dhcp=self.chk_tftp_lan_dhcp.isChecked(),
+        )
+
+    def _preview_tftp_lan_setup(self) -> None:
+        try:
+            cmds = self._build_tftp_lan_commands()
+        except CommandBuildError as exc:
+            QMessageBox.warning(self, "Parametri LAN non validi", str(exc))
+            return
+        self.tftp_log.appendPlainText("[ANTEPRIMA LAN+DHCP]\n" + "\n".join(cmds))
+
+    def _send_tftp_lan_setup(self) -> None:
+        try:
+            cmds = self._build_tftp_lan_commands()
+        except CommandBuildError as exc:
+            QMessageBox.warning(self, "Parametri LAN non validi", str(exc))
+            return
+
+        reply = QMessageBox.question(
+            self,
+            "Configura LAN + DHCP Temporanea sul Modem",
+            "Stai per inviare via console i seguenti comandi per attivare LAN + DHCP sul modem "
+            "così il PC riceve subito un IP sulla porta LAN:\n\n"
+            + "\n".join(cmds)
+            + "\n\nProcedere?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        self.tftp_log.appendPlainText(
+            f"[LAN] Invio configurazione LAN+DHCP ({self.tftp_lan_iface_combo.currentText()} = {self.tftp_router_ip_edit.text()})..."
+        )
+        self.send_commands_requested.emit(cmds, "Configurazione LAN + DHCP temporanea per TFTP")
+        QTimer.singleShot(4500, self._detect_tftp_pc_ip)
+
+    def _get_tftp_served_filename(self) -> str:
+        file_str = self.tftp_file_edit.text().strip()
+        if not file_str:
+            return ""
+        return resolve_tftp_config_filename(self._profile, file_str)
+
+    def _update_huawei_txt_notice(self) -> None:
+        file_str = self.tftp_file_edit.text().strip()
+        if not file_str or not is_huawei_profile(self._profile):
+            self.tftp_huawei_note_widget.setVisible(False)
+            return
+        orig_name = Path(file_str).name
+        served_name = resolve_tftp_config_filename(self._profile, file_str)
+        if orig_name.lower().endswith(".txt"):
+            self.tftp_huawei_note_label.setText(
+                f"Huawei VRP richiede .cfg: '{orig_name}' verrà esposto e caricato automaticamente come '{served_name}'."
+            )
+            self.btn_tftp_rename_cfg.setVisible(Path(file_str).is_file())
+            self.tftp_huawei_note_widget.setVisible(True)
+        else:
+            self.tftp_huawei_note_widget.setVisible(False)
+
+    def _refresh_tftp_preview(self) -> None:
+        if not hasattr(self, "tftp_preview_edit"):
+            return
+        self._update_huawei_txt_notice()
+        file_str = self.tftp_file_edit.text().strip()
+        if not file_str:
+            self.tftp_preview_edit.setPlainText(
+                "# Seleziona un file di configurazione (.cfg, .txt, .usr) o clicca 'Usa Config Scheda 1'."
+            )
+            return
+        req = TftpConfigRequest(
+            pc_ip=self.tftp_pc_ip_edit.text(),
+            config_file=file_str,
+            mode=str(self.tftp_mode_combo.currentData() or "startup"),
+            include_reload=self.tftp_reload_chk.isChecked(),
+        )
+        try:
+            cmds = build_tftp_config_commands(self._profile, req)
+            self.tftp_preview_edit.setPlainText("\n".join(cmds))
+        except CommandBuildError as exc:
+            self.tftp_preview_edit.setPlainText(f"# {exc}")
+
+    def _copy_tftp_commands(self) -> None:
+        text = self.tftp_preview_edit.toPlainText().strip()
+        if text:
+            QApplication.clipboard().setText(text)
+
+    def _ensure_tftp_server_started(self) -> bool:
+        file_str = self.tftp_file_edit.text().strip()
+        if not file_str or not Path(file_str).is_file():
+            QMessageBox.warning(self, "File mancante", "Seleziona prima un file di configurazione valido dal PC.")
+            return False
+
+        self.tftp_server_starting.emit()
+        self.stop_local_tftp_server(silent=True)
+
+        src_path = Path(file_str)
+        served_name = self._get_tftp_served_filename() or src_path.name
+        port = int(self.tftp_port_spin.value())
+        srv = SingleFileTftpServer(
+            file_path=src_path,
+            port=port,
+            on_log=self._tftp_srv_log.emit,
+            on_progress=self._tftp_srv_progress.emit,
+            on_completed=self._tftp_srv_completed.emit,
+            served_filename=served_name,
+        )
+        try:
+            actual_port = srv.start()
+        except Exception as exc:
+            get_app_logger().exception("TFTP", f"Impossibile avviare il server TFTP su UDP {port}: {exc}", exc)
+            QMessageBox.critical(self, "Errore Server TFTP", str(exc))
+            return False
+
+        self._local_tftp_server = srv
+        self.tftp_progress.setValue(0)
+        self.btn_tftp_stop.setEnabled(True)
+        rename_note = f" (da '{src_path.name}')" if served_name.lower() != src_path.name.lower() else ""
+        self.tftp_status_label.setText(
+            f"Server TFTP ATTIVO su UDP {actual_port} ({self.tftp_pc_ip_edit.text().strip()}) -> {served_name}{rename_note}"
+        )
+        self.tftp_log.appendPlainText(
+            f"[TFTP] Server avviato su porta UDP {actual_port}, pronto per '{served_name}'{rename_note}."
+        )
+        get_app_logger().info(
+            "TFTP",
+            f"Server TFTP Config Completa avviato su UDP {actual_port} ({served_name}{rename_note}).",
+        )
+        return True
+
+    def _start_tftp_only(self) -> None:
+        self._ensure_tftp_server_started()
+
+    def _start_tftp_and_send_cli(self) -> None:
+        if not self._ensure_tftp_server_started():
+            return
+        raw_lines = self.tftp_preview_edit.toPlainText().splitlines()
+        cmds = [line for line in raw_lines if not line.strip().startswith("#")]
+        if not any(c.strip() for c in cmds):
+            req = TftpConfigRequest(
+                pc_ip=self.tftp_pc_ip_edit.text(),
+                config_file=self.tftp_file_edit.text(),
+                mode=str(self.tftp_mode_combo.currentData() or "startup"),
+                include_reload=self.tftp_reload_chk.isChecked(),
+            )
+            try:
+                cmds = build_tftp_config_commands(self._profile, req)
+            except CommandBuildError as exc:
+                QMessageBox.warning(self, "Dati incompleti", str(exc))
+                return
+
+        reload_warn = (
+            "\nATTENZIONE: il modem verrà RIAVVIATO al termine per applicare la configurazione!"
+            if self.tftp_reload_chk.isChecked()
+            else ""
+        )
+        vendor_name = self._profile.name if self._profile else "Modem"
+        reply = QMessageBox.question(
+            self,
+            "Conferma Caricamento Configurazione via TFTP",
+            f"Il server TFTP integrato è attivo sul PC.\n\n"
+            f"Verranno inviati i comandi TFTP per {vendor_name}:\n\n"
+            + "\n".join(cmds[:12])
+            + f"{reload_warn}\n\nProcedere?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        is_direct = str(self.tftp_mode_combo.currentData()) == "direct"
+        reboot_kind = "tftp_config_direct" if is_direct else "tftp_config"
+        vendor_short = self._profile.vendor if self._profile else "Modem"
+        self.send_operation_requested.emit(
+            cmds,
+            -1,
+            f"Caricamento Config Completa via TFTP ({vendor_short})",
+            True,
+            reboot_kind,
+        )
+
+    def stop_local_tftp_server(self, silent: bool = False) -> None:
+        if self._local_tftp_server is not None:
+            self._local_tftp_server.stop()
+            self._local_tftp_server = None
+        if hasattr(self, "btn_tftp_stop"):
+            self.btn_tftp_stop.setEnabled(False)
+            self.tftp_status_label.setText("Server TFTP locale: fermo.")
+            if not silent:
+                self.tftp_log.appendPlainText("[TFTP] Server TFTP fermato.")
+
+    def _on_tftp_server_log(self, msg: str) -> None:
+        self.tftp_log.appendPlainText(f"[TFTP] {msg}")
+        low = msg.lower()
+        if any(tok in low for tok in ("errore", "error", "timeout", "fallit", "failed", "rifiut")):
+            get_app_logger().error("TFTP", msg)
+        elif any(tok in low for tok in ("avviso", "warning", "ritent", "retry")):
+            get_app_logger().warning("TFTP", msg)
+        else:
+            get_app_logger().info("TFTP", msg)
+
+    def _on_tftp_server_progress(self, sent: int, total: int) -> None:
+        if total > 0:
+            self.tftp_progress.setValue(min(100, int((sent * 100) / total)))
+
+    def _on_tftp_server_completed(self, client_ip: str) -> None:
+        self.tftp_progress.setValue(100)
+        self.tftp_status_label.setText(f"Download TFTP completato dal router ({client_ip})!")
+        get_app_logger().info("TFTP", f"Download TFTP config completato dal router ({client_ip}).")
+
+    def cleanup(self) -> None:
+        self.stop_local_tftp_server(silent=True)
+        if self._tftp_temp_dir is not None:
+            try:
+                self._tftp_temp_dir.cleanup()
+            except OSError:
+                pass
+            self._tftp_temp_dir = None
 
     def _populate_vars(self, text: str) -> None:
         placeholders = extract_placeholders(text)

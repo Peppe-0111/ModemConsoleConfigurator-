@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from pathlib import Path
 from typing import Iterable
 
 from app.models import (
@@ -12,6 +13,7 @@ from app.models import (
     LanVlanRequest,
     PortForwardRequest,
     PortModeRequest,
+    TftpConfigRequest,
     UsbConfigCopyRequest,
     UsbUpdateRequest,
     WifiConfigRequest,
@@ -643,9 +645,9 @@ def build_reset_commands(profile: DeviceProfile, mode: str = "factory") -> list[
 def build_post_operation_reboot_commands(profile: DeviceProfile, operation_kind: str = "generic") -> list[str]:
     """Restituisce i comandi CLI di riavvio da proporre dopo aggiornamento o configurazione CPE."""
     kind = (operation_kind or "generic").strip().lower()
-    if kind == "usb_config_direct" and profile.templates.get("usb_config_reload_direct"):
+    if kind in ("usb_config_direct", "tftp_config_direct") and profile.templates.get("usb_config_reload_direct"):
         return list(profile.templates["usb_config_reload_direct"])
-    if kind in ("usb_config", "tftp_config") and profile.templates.get("usb_config_reload"):
+    if kind in ("usb_config", "tftp_config", "tftp_config_direct") and profile.templates.get("usb_config_reload"):
         return list(profile.templates["usb_config_reload"])
     if kind in ("usb_firmware", "tftp_firmware", "xmodem") and profile.templates.get("usb_reload"):
         return list(profile.templates["usb_reload"])
@@ -733,6 +735,37 @@ def build_usb_config_list_commands(profile: DeviceProfile, usb_path: str = "") -
     return _format_template_lines(tpl, {"usb_path": resolved_usb}, drop_empty_rendered=False)
 
 
+def is_huawei_profile(profile: DeviceProfile | None) -> bool:
+    """Restituisce True se il profilo dispositivo corrisponde a un modem/router Huawei VRP."""
+    if profile is None:
+        return False
+    return "huawei" in profile.id.lower() or "huawei" in profile.vendor.lower()
+
+
+def normalize_config_filename_for_profile(profile: DeviceProfile | None, filename: str) -> str:
+    """Normalizza l'estensione del file configurazione per il profilo attivo.
+
+    Su Huawei VRP il comando 'startup saved-configuration' accetta solo file .cfg (o .zip):
+    se il file termina in '.txt', viene automaticamente rinominato in '.cfg'.
+    """
+    clean = filename.strip()
+    if not clean:
+        return ""
+    if is_huawei_profile(profile) and clean.lower().endswith(".txt"):
+        return clean[:-4] + ".cfg"
+    return clean
+
+
+def resolve_tftp_config_filename(profile: DeviceProfile | None, file_path_or_name: str) -> str:
+    """Calcola il nome file sicuro esposto via TFTP (con rinomina .txt -> .cfg su Huawei e senza spazi)."""
+    raw = file_path_or_name.strip()
+    if not raw:
+        return ""
+    base = Path(raw.replace("\\", "/")).name.strip()
+    normalized = normalize_config_filename_for_profile(profile, base)
+    return re.sub(r"\s+", "_", normalized)
+
+
 def build_usb_config_copy_commands(profile: DeviceProfile, req: UsbConfigCopyRequest) -> list[str]:
     """Genera i comandi CLI specifici del modem per copiare/caricare una configurazione completa da USB."""
     if req.custom_command.strip():
@@ -746,9 +779,11 @@ def build_usb_config_copy_commands(profile: DeviceProfile, req: UsbConfigCopyReq
         raise CommandBuildError("Inserire il nome del file di configurazione presente sulla chiavetta USB (es. config.cfg / cliente.usr).")
 
     usb_path = req.usb_path.strip() or str(profile.cli.get("default_usb_path", "usb0:/"))
+    target_config_file = normalize_config_filename_for_profile(profile, config_file)
     context = {
         "usb_path": usb_path,
         "config_file": config_file,
+        "target_config_file": target_config_file,
     }
 
     is_direct = req.mode == "direct"
@@ -757,8 +792,52 @@ def build_usb_config_copy_commands(profile: DeviceProfile, req: UsbConfigCopyReq
     if not tpl:
         raise CommandBuildError(f"Il profilo '{profile.name}' non definisce il template '{template_key}'.")
 
-    commands = _format_template_lines(tpl, context, drop_empty_rendered=False)
+    commands: list[str] = []
+    if is_direct and is_huawei_profile(profile) and target_config_file != config_file:
+        commands.append(f"rename {usb_path}{config_file} {usb_path}{target_config_file}")
+    commands.extend(_format_template_lines(tpl, context, drop_empty_rendered=False))
     if req.include_reload:
+        if is_direct and profile.templates.get("usb_config_reload_direct"):
+            reload_tpl = profile.templates["usb_config_reload_direct"]
+        else:
+            reload_tpl = profile.templates.get("usb_config_reload") or profile.templates.get("usb_reload", ["reload"])
+        commands.extend(_format_template_lines(reload_tpl, context, drop_empty_rendered=False))
+    return commands
+
+
+def build_tftp_config_commands(profile: DeviceProfile | None, req: TftpConfigRequest) -> list[str]:
+    """Genera i comandi CLI specifici del modem per caricare una configurazione completa via TFTP."""
+    if req.custom_command.strip():
+        commands = [line for line in req.custom_command.splitlines() if line.strip() != ""]
+        if req.include_reload and profile:
+            commands.extend(profile.templates.get("usb_config_reload", profile.templates.get("usb_reload", ["reload"])))
+        return commands
+
+    filename = resolve_tftp_config_filename(profile, req.config_file)
+    if not filename:
+        raise CommandBuildError("Selezionare un file di configurazione da servire via TFTP (es. config.cfg, cliente.txt, cliente.usr).")
+
+    pc_ip = req.pc_ip.strip() or "192.168.1.2"
+    context = {
+        "pc_ip": pc_ip,
+        "filename": filename,
+        "config_file": filename,
+    }
+
+    is_direct = req.mode == "direct"
+    tpl: list[str] | None = None
+    if profile is not None:
+        if is_direct and profile.templates.get("tftp_config_direct"):
+            tpl = profile.templates["tftp_config_direct"]
+        elif profile.templates.get("tftp_config"):
+            tpl = profile.templates["tftp_config"]
+
+    if tpl:
+        commands = _format_template_lines(tpl, context, drop_empty_rendered=False)
+    else:
+        commands = [f"tftp {pc_ip} get {filename}"]
+
+    if req.include_reload and profile is not None:
         if is_direct and profile.templates.get("usb_config_reload_direct"):
             reload_tpl = profile.templates["usb_config_reload_direct"]
         else:

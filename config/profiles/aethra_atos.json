@@ -79,6 +79,10 @@
       "top",
       "download tftp {filename} {pc_ip} userconf"
     ],
+    "tftp_config_direct": [
+      "top",
+      "download tftp {filename} {pc_ip} defaultconf"
+    ],
     "tftp_setup_lan": [
       "top",
       "set interfaces {tftp_lan_iface} ip address {router_ip}/{cidr}"

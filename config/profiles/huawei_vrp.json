@@ -80,13 +80,13 @@
       "dir {usb_path}"
     ],
     "usb_config_startup": [
-      "copy {usb_path}{config_file} flash:/{config_file}",
+      "copy {usb_path}{config_file} flash:/{target_config_file}",
       "Y",
-      "startup saved-configuration flash:/{config_file}",
+      "startup saved-configuration flash:/{target_config_file}",
       "display startup"
     ],
     "usb_config_direct": [
-      "startup saved-configuration {usb_path}{config_file}",
+      "startup saved-configuration {usb_path}{target_config_file}",
       "display startup"
     ],
     "usb_config_reload": [

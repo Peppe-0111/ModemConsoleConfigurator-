@@ -15,6 +15,7 @@ from app.command_builder import (
     build_port_mode_commands,
     build_post_operation_reboot_commands,
     build_reset_commands,
+    build_tftp_config_commands,
     build_tftp_lan_setup_commands,
     build_usb_config_copy_commands,
     build_usb_config_list_commands,
@@ -23,15 +24,18 @@ from app.command_builder import (
     build_wifi_commands,
     detect_minimal_network_params,
     extract_placeholders,
+    normalize_config_filename_for_profile,
     parse_ipv4_and_mask,
     prepare_config_lines,
     render_placeholders,
+    resolve_tftp_config_filename,
 )
 from app.models import (
     LanIpRequest,
     LanVlanRequest,
     PortForwardRequest,
     PortModeRequest,
+    TftpConfigRequest,
     UsbConfigCopyRequest,
     UsbUpdateRequest,
     WifiConfigRequest,
@@ -149,6 +153,94 @@ class TestCommandBuilder(unittest.TestCase):
             UsbConfigCopyRequest(usb_path="usb1/", config_file="sede.rsc", mode="startup"),
         )
         self.assertIn("/import file-name=usb1/sede.rsc", mt_cmds)
+
+    def test_huawei_txt_auto_rename_and_tftp_full_config_per_vendor(self) -> None:
+        # Normalizzazione nome file: .txt -> .cfg solo su Huawei (case-insensitive)
+        self.assertEqual(normalize_config_filename_for_profile(self.huawei, "13143700.txt"), "13143700.cfg")
+        self.assertEqual(normalize_config_filename_for_profile(self.huawei, "CLIENTE.TXT"), "CLIENTE.cfg")
+        self.assertEqual(normalize_config_filename_for_profile(self.huawei, "vrpcfg.cfg"), "vrpcfg.cfg")
+        self.assertEqual(normalize_config_filename_for_profile(self.cisco, "cliente.txt"), "cliente.txt")
+        self.assertEqual(normalize_config_filename_for_profile(self.aethra, "cliente.txt"), "cliente.txt")
+        self.assertEqual(
+            resolve_tftp_config_filename(self.huawei, "/tmp/617 FTTH 1.txt"),
+            "617_FTTH_1.cfg",
+        )
+
+        # USB Huawei con file .txt: copia in flash rinominando in .cfg e in direct esegue rename
+        hw_usb_txt = build_usb_config_copy_commands(
+            self.huawei,
+            UsbConfigCopyRequest(usb_path="usb0:/", config_file="13143700.txt", mode="startup", include_reload=False),
+        )
+        self.assertIn("copy usb0:/13143700.txt flash:/13143700.cfg", hw_usb_txt)
+        self.assertIn("startup saved-configuration flash:/13143700.cfg", hw_usb_txt)
+
+        hw_usb_direct_txt = build_usb_config_copy_commands(
+            self.huawei,
+            UsbConfigCopyRequest(usb_path="usb0:/", config_file="13143700.txt", mode="direct", include_reload=False),
+        )
+        self.assertEqual(hw_usb_direct_txt[0], "rename usb0:/13143700.txt usb0:/13143700.cfg")
+        self.assertIn("startup saved-configuration usb0:/13143700.cfg", hw_usb_direct_txt)
+
+        # TFTP Config Completa su Huawei con file .txt -> rinominato in .cfg
+        hw_tftp = build_tftp_config_commands(
+            self.huawei,
+            TftpConfigRequest(pc_ip="192.168.1.2", config_file="C:\\configs\\cliente.txt", mode="startup", include_reload=True),
+        )
+        self.assertEqual(
+            hw_tftp,
+            [
+                "tftp 192.168.1.2 get cliente.cfg",
+                "startup saved-configuration cliente.cfg",
+                "display startup",
+                "reboot fast",
+            ],
+        )
+
+        # TFTP Config Completa su Cisco (startup vs direct)
+        ci_tftp_startup = build_tftp_config_commands(
+            self.cisco,
+            TftpConfigRequest(pc_ip="192.168.1.2", config_file="cpe.txt", mode="startup", include_reload=False),
+        )
+        self.assertIn("copy tftp://192.168.1.2/cpe.txt nvram:startup-config", ci_tftp_startup)
+
+        ci_tftp_direct = build_tftp_config_commands(
+            self.cisco,
+            TftpConfigRequest(pc_ip="192.168.1.2", config_file="cpe.txt", mode="direct", include_reload=False),
+        )
+        self.assertIn("copy tftp://192.168.1.2/cpe.txt system:running-config", ci_tftp_direct)
+        self.assertIn("write memory", ci_tftp_direct)
+
+        # TFTP Config Completa su Aethra (userconf vs defaultconf)
+        ae_tftp_user = build_tftp_config_commands(
+            self.aethra,
+            TftpConfigRequest(pc_ip="192.168.1.2", config_file="cliente.usr", mode="startup", include_reload=True),
+        )
+        self.assertIn("download tftp cliente.usr 192.168.1.2 userconf", ae_tftp_user)
+        self.assertIn("restart no-save-conf", ae_tftp_user)
+
+        ae_tftp_def = build_tftp_config_commands(
+            self.aethra,
+            TftpConfigRequest(pc_ip="192.168.1.2", config_file="cliente.txt", mode="direct", include_reload=True),
+        )
+        self.assertIn("download tftp cliente.txt 192.168.1.2 defaultconf", ae_tftp_def)
+        self.assertIn("restart restore-default-conf", ae_tftp_def)
+        self.assertEqual(
+            build_post_operation_reboot_commands(self.aethra, "tftp_config_direct"),
+            ["restart restore-default-conf"],
+        )
+
+        # TFTP Config Completa su ADB e Generico
+        adb_tftp = build_tftp_config_commands(
+            self.adb,
+            TftpConfigRequest(pc_ip="192.168.1.10", config_file="adb.cfg", mode="startup"),
+        )
+        self.assertIn("loadConfigScript tftp://192.168.1.10/adb.cfg", adb_tftp)
+
+        gen_tftp = build_tftp_config_commands(
+            self.generic,
+            TftpConfigRequest(pc_ip="192.168.1.10", config_file="router.cfg", mode="startup"),
+        )
+        self.assertIn("copy tftp://192.168.1.10/router.cfg startup-config", gen_tftp)
 
     def test_factory_reset_and_reboot_commands_per_vendor(self) -> None:
         self.assertEqual(
